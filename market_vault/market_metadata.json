@@ -70,10 +70,11 @@
       "register_nft_deposit",
       "collection_id",
       "token_id",
+      "get_nft_deposit",
       "ask",
       "price",
       "get_last_ask_id",
-      "get_ask_id_by_id",
+      "get_ask_by_id",
       "ask_id",
       "get_ask_id_by_token",
       "cancel",
@@ -1758,6 +1759,40 @@
       },
       {
         "name": 70,
+        "selector": "[\"0x7D\",\"0x5F\",\"0x1E\",\"0xDA\"]",
+        "mutates": true,
+        "args": [
+          {
+            "name": 68,
+            "type": {
+              "ty": 13,
+              "display_name": [
+                52
+              ]
+            }
+          },
+          {
+            "name": 69,
+            "type": {
+              "ty": 13,
+              "display_name": [
+                52
+              ]
+            }
+          }
+        ],
+        "return_type": {
+          "ty": 3,
+          "display_name": [
+            10
+          ]
+        },
+        "docs": [
+          "Get deposit"
+        ]
+      },
+      {
+        "name": 71,
         "selector": "[\"0x1B\",\"0x9B\",\"0x53\",\"0x07\"]",
         "mutates": true,
         "args": [
@@ -1789,7 +1824,7 @@
             }
           },
           {
-            "name": 71,
+            "name": 72,
             "type": {
               "ty": 9,
               "display_name": [
@@ -1804,7 +1839,7 @@
         ]
       },
       {
-        "name": 72,
+        "name": 73,
         "selector": "[\"0x3D\",\"0x01\",\"0x65\",\"0x95\"]",
         "mutates": false,
         "args": [],
@@ -1819,12 +1854,12 @@
         ]
       },
       {
-        "name": 73,
-        "selector": "[\"0x84\",\"0xD8\",\"0x6F\",\"0x71\"]",
+        "name": 74,
+        "selector": "[\"0x0B\",\"0x7D\",\"0x74\",\"0x0E\"]",
         "mutates": false,
         "args": [
           {
-            "name": 74,
+            "name": 75,
             "type": {
               "ty": 9,
               "display_name": [
@@ -1842,7 +1877,7 @@
         ]
       },
       {
-        "name": 75,
+        "name": 76,
         "selector": "[\"0x5C\",\"0x90\",\"0x59\",\"0x74\"]",
         "mutates": false,
         "args": [
@@ -1876,7 +1911,7 @@
         ]
       },
       {
-        "name": 76,
+        "name": 77,
         "selector": "[\"0xD8\",\"0x01\",\"0x40\",\"0x1E\"]",
         "mutates": true,
         "args": [
@@ -1905,7 +1940,7 @@
         ]
       },
       {
-        "name": 77,
+        "name": 78,
         "selector": "[\"0x26\",\"0x1A\",\"0x70\",\"0x28\"]",
         "mutates": true,
         "args": [
