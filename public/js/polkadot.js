@@ -43,7 +43,7 @@ module.exports.attributes = attributes;
 
 
 },{}],2:[function(require,module,exports){
-module.exports={"wsEndpoint":"wss://unique.usetech.com","wsEndpointKusama":"wss://kusama-rpc.polkadot.io","collectionId":4,"collectionDataSize":20,"punksToImport":10000,"contractAddress":"5HcHQXGHxMCgdf7w7oRZ3Gws2BtSsGqzzs316V7ZtCs5nWb2","marketContractAddress":"5GxkagpoWuDjZGPx6doe3TCYqc1LixK8e9DvbnyCN2EtBRbW","vaultAddress":"5Gs3Vmbsr2xaBLCKwTqvUfT511u14QB9jqks2WEsQyWvNvLC","offchainSchema":"https://ipfs-gateway.usetech.com/ipns/QmaMtDqE9nhMX9RQLTpaCboqg7bqkb6Gi67iCKMe8NDpCE/images/punks/image{id}.png"}
+module.exports={"wsEndpoint":"wss://unique.usetech.com","wsEndpointKusama":"wss://kusama-rpc.polkadot.io","collectionId":4,"collectionDataSize":20,"punksToImport":10000,"contractAddress":"5HcHQXGHxMCgdf7w7oRZ3Gws2BtSsGqzzs316V7ZtCs5nWb2","marketContractAddress":"5FCy6iu2qzA5hfMinNMSyS11iuA3TRgcbstH6qo179NTSpZx","vaultAddress":"5Gs3Vmbsr2xaBLCKwTqvUfT511u14QB9jqks2WEsQyWvNvLC","offchainSchema":"https://ipfs-gateway.usetech.com/ipns/QmaMtDqE9nhMX9RQLTpaCboqg7bqkb6Gi67iCKMe8NDpCE/images/punks/image{id}.png"}
 },{}],3:[function(require,module,exports){
 module.exports={
   "registry": {
@@ -2835,18 +2835,26 @@ class nft {
     await delay(ms);
   }
 
+  async getDepositor(punkId, readerAddress) {
+    const keyring = new Keyring({ type: 'sr25519' });
+    const result = await this.contractInstance.call('rpc', 'get_nft_deposit', 0, 1000000000000, collectionId, punkId).send(readerAddress);
+    if (result.output) {
+      const address = keyring.encodeAddress(result.output.toString()); 
+      console.log("Deposit address: ", address);
+      return address;
+    }
+    return null;
+  }
+
   async waitForDeposit(punkId, depositorAddressList) {
     try {
-      const keyring = new Keyring({ type: 'sr25519' });
       await this.getApi();
     
       console.log("Waiting for deposit transaction", depositorAddressList);
       while (true) {
-        const result = await this.contractInstance.call('rpc', 'get_nft_deposit', 0, 1000000000000, collectionId, punkId).send(depositorAddressList[0]);
-        if (result.output) {
-          const address = keyring.encodeAddress(result.output.toString()); 
-          console.log("Deposit address: ", address);
-          if (depositorAddressList.includes(address)) return address;
+        const address = await this.getDepositor(punkId, depositorAddressList[0]);
+        if (depositorAddressList.includes(address)) {
+          return address;
         } else {
           await delay(5000);
         }
