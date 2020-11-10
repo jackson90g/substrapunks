@@ -2277,6 +2277,7 @@ const { Abi, PromiseContract } = require('@polkadot/api-contract');
 const rtt = require("./runtime_types.json");
 const marketContractAbi = require("./market_metadata.json");
 const delay = require('delay');
+const https = require('https');
 
 var BigNumber = require('bignumber.js');
 BigNumber.config({ DECIMAL_PLACES: 12, ROUNDING_MODE: BigNumber.ROUND_DOWN, decimalSeparator: '.' });
@@ -2607,18 +2608,52 @@ class nft {
     return 0;
   }
 
-  async getAddressTokensOnMarket(addr) {
-    const keyring = new Keyring({ type: 'sr25519' });
-    let nfts = [];
-    await this.getApi();
-
-    const asksResult = await this.contractInstance.call('rpc', 'get_asks_cache', value, maxgas).send(addr);
-    const asks = asksResult.output.elems;
+  getAskCache() {
+    const url = "ipfs-gateway.usetech.com/ipns/QmTL7GbCKW8qZbe8i2ZzckCgTuw8ztTJKWmeZYEQEMG4KS";
   
-    for (let i=0; i<asks.length; i++) {
-      const tokenId = asks[i][1].toNumber();
-      const tokenPrice = this.ksmToFixed(asks[i][3].toString());
-      const tokenOwner = keyring.encodeAddress(asks[i][4].toString());
+    const options = {
+      hostname: url,
+      port: 443,
+      path: "",
+      method: 'GET',
+      headers: {
+         'Content-Type': 'application/json',
+       }
+    }
+  
+    return new Promise(function(resolve, reject) {
+        const req = https.request(options, (res) => {
+          let body = '';
+  
+          res.on('data', (d) => {
+            body += d;
+          });
+  
+          res.on('end', () => {
+            resolve(JSON.parse(body));
+          });
+        })
+  
+        req.on('error', (error) => {
+          reject(error);
+        })
+  
+        req.end();
+    });
+  }
+
+  async getAddressTokensOnMarket(addr) {
+    let nfts = [];
+
+    // Get asks cache from IPFS
+    const asks = JSON.parse(await this.getAskCache());
+
+    for (const [key, ask] of Object.entries(asks)) {
+      const tokenId = key.substring(key.indexOf("-") + 1);
+      console.log(tokenId, ask);
+
+      const tokenPrice = ask.price;
+      const tokenOwner = ask.address;
       if (tokenOwner == addr) {
         nfts.push({id: tokenId, price: tokenPrice});
         console.log("Found token: ", tokenId);
@@ -2628,20 +2663,18 @@ class nft {
     return nfts;
   }
 
-  async getRecentAsks(addr) {
-    const keyring = new Keyring({ type: 'sr25519' });
+  async getRecentAsks() {
     let nfts = [];
-    await this.getApi();
 
-    const asksResult = await this.contractInstance.call('rpc', 'get_asks_cache', value, maxgas).send(addr);
-    const asks = asksResult.output.elems;
-  
-    for (let i=0; i<asks.length; i++) {
-      const tokenId = asks[i][1].toNumber();
-      const tokenPrice = this.ksmToFixed(asks[i][3].toString());
-      const tokenOwner = keyring.encodeAddress(asks[i][4].toString());
+    // Get asks cache from IPFS
+    const asks = JSON.parse(await this.getAskCache());
 
-      nfts.push({id: tokenId, price: tokenPrice, owner: tokenOwner});
+    for (const [key, ask] of Object.entries(asks)) {
+      const tokenId = key.substring(key.indexOf("-") + 1);
+      console.log(tokenId, ask);
+
+      const tokenPrice = ask.price;
+      nfts.push({id: tokenId, price: tokenPrice});
       console.log("Found token: ", tokenId);
     }
 
@@ -2707,7 +2740,7 @@ window.nft = nft;
 
 // test().catch(console.error).finally(() => process.exit());
 
-},{"./attributes":1,"./browser_config.json":2,"./market_metadata.json":3,"./runtime_types.json":4175,"@polkadot/api-contract":20,"@polkadot/extension-dapp":612,"api_v1":1806,"api_v2":2344,"bignumber.js":3790,"delay":3821}],5:[function(require,module,exports){
+},{"./attributes":1,"./browser_config.json":2,"./market_metadata.json":3,"./runtime_types.json":4175,"@polkadot/api-contract":20,"@polkadot/extension-dapp":612,"api_v1":1806,"api_v2":2344,"bignumber.js":3790,"delay":3821,"https":4309}],5:[function(require,module,exports){
 function _classPrivateFieldBase(receiver, privateKey) {
   if (!Object.prototype.hasOwnProperty.call(receiver, privateKey)) {
     throw new TypeError("attempted to use private field on non-instance");
@@ -7052,7 +7085,7 @@ function logger(_type) {
   };
 }
 }).call(this,require('_process'))
-},{"./format/formatDate":44,"./is/bn":62,"./is/buffer":64,"./is/function":67,"./is/object":75,"./is/u8a":80,"./u8a/toHex":109,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"chalk":3807}],84:[function(require,module,exports){
+},{"./format/formatDate":44,"./is/bn":62,"./is/buffer":64,"./is/function":67,"./is/object":75,"./is/u8a":80,"./u8a/toHex":109,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"chalk":3807}],84:[function(require,module,exports){
 "use strict";
 
 var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault");
@@ -7299,7 +7332,7 @@ if (typeof TextDecoder === 'undefined') {
   }
 }
 }).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"util":4371}],93:[function(require,module,exports){
+},{"util":4398}],93:[function(require,module,exports){
 (function (global){
 "use strict";
 
@@ -7343,7 +7376,7 @@ if (typeof TextEncoder === 'undefined') {
   }
 }
 }).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"util":4371}],94:[function(require,module,exports){
+},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"util":4398}],94:[function(require,module,exports){
 "use strict";
 
 Object.defineProperty(exports, "__esModule", {
@@ -14280,7 +14313,7 @@ arguments[4][81][0].apply(exports,arguments)
 arguments[4][82][0].apply(exports,arguments)
 },{"../u8a/toU8a":351,"./string":317,"@babel/runtime/helpers/interopRequireDefault":8,"dup":82}],323:[function(require,module,exports){
 arguments[4][83][0].apply(exports,arguments)
-},{"./format/formatDate":284,"./is/bn":302,"./is/buffer":304,"./is/function":307,"./is/object":315,"./is/u8a":320,"./u8a/toHex":349,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"chalk":3807,"dup":83}],324:[function(require,module,exports){
+},{"./format/formatDate":284,"./is/bn":302,"./is/buffer":304,"./is/function":307,"./is/object":315,"./is/u8a":320,"./u8a/toHex":349,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"chalk":3807,"dup":83}],324:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":325,"./toU8a":326,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],325:[function(require,module,exports){
 arguments[4][85][0].apply(exports,arguments)
@@ -14298,9 +14331,9 @@ arguments[4][90][0].apply(exports,arguments)
 arguments[4][91][0].apply(exports,arguments)
 },{"dup":91}],332:[function(require,module,exports){
 arguments[4][92][0].apply(exports,arguments)
-},{"dup":92,"util":4371}],333:[function(require,module,exports){
+},{"dup":92,"util":4398}],333:[function(require,module,exports){
 arguments[4][93][0].apply(exports,arguments)
-},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4371}],334:[function(require,module,exports){
+},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4398}],334:[function(require,module,exports){
 arguments[4][94][0].apply(exports,arguments)
 },{"dup":94}],335:[function(require,module,exports){
 arguments[4][95][0].apply(exports,arguments)
@@ -18474,7 +18507,7 @@ arguments[4][81][0].apply(exports,arguments)
 arguments[4][82][0].apply(exports,arguments)
 },{"../u8a/toU8a":593,"./string":559,"@babel/runtime/helpers/interopRequireDefault":8,"dup":82}],565:[function(require,module,exports){
 arguments[4][83][0].apply(exports,arguments)
-},{"./format/formatDate":526,"./is/bn":544,"./is/buffer":546,"./is/function":549,"./is/object":557,"./is/u8a":562,"./u8a/toHex":591,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"chalk":3807,"dup":83}],566:[function(require,module,exports){
+},{"./format/formatDate":526,"./is/bn":544,"./is/buffer":546,"./is/function":549,"./is/object":557,"./is/u8a":562,"./u8a/toHex":591,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"chalk":3807,"dup":83}],566:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":567,"./toU8a":568,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],567:[function(require,module,exports){
 arguments[4][85][0].apply(exports,arguments)
@@ -18492,9 +18525,9 @@ arguments[4][90][0].apply(exports,arguments)
 arguments[4][91][0].apply(exports,arguments)
 },{"dup":91}],574:[function(require,module,exports){
 arguments[4][92][0].apply(exports,arguments)
-},{"dup":92,"util":4371}],575:[function(require,module,exports){
+},{"dup":92,"util":4398}],575:[function(require,module,exports){
 arguments[4][93][0].apply(exports,arguments)
-},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4371}],576:[function(require,module,exports){
+},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4398}],576:[function(require,module,exports){
 arguments[4][94][0].apply(exports,arguments)
 },{"dup":94}],577:[function(require,module,exports){
 arguments[4][95][0].apply(exports,arguments)
@@ -18933,7 +18966,7 @@ class ApiPromise extends _base.default {
 
 exports.default = ApiPromise;
 }).call(this,require("timers").setImmediate)
-},{"../base":407,"./Combinator":597,"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/defineProperty":7,"@babel/runtime/helpers/interopRequireDefault":8,"@polkadot/util":541,"rxjs":3946,"rxjs/operators":4145,"timers":4367}],597:[function(require,module,exports){
+},{"../base":407,"./Combinator":597,"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/defineProperty":7,"@babel/runtime/helpers/interopRequireDefault":8,"@polkadot/util":541,"rxjs":3946,"rxjs/operators":4145,"timers":4392}],597:[function(require,module,exports){
 "use strict";
 
 var _interopRequireDefault = require("@babel/runtime/helpers/interopRequireDefault");
@@ -27724,7 +27757,7 @@ function logger(_type) {
   };
 }
 }).call(this,require('_process'))
-},{"./format/formatDate":758,"./is":783,"./is/bn":776,"./is/function":781,"./is/object":789,"./is/u8a":794,"./u8a/toHex":822,"./u8a/toU8a":824,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329}],799:[function(require,module,exports){
+},{"./format/formatDate":758,"./is":783,"./is/bn":776,"./is/function":781,"./is/object":789,"./is/u8a":794,"./u8a/toHex":822,"./u8a/toU8a":824,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331}],799:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":800,"./toU8a":801,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],800:[function(require,module,exports){
 "use strict";
@@ -31169,7 +31202,7 @@ arguments[4][81][0].apply(exports,arguments)
 arguments[4][82][0].apply(exports,arguments)
 },{"../u8a/toU8a":1051,"./string":1017,"@babel/runtime/helpers/interopRequireDefault":8,"dup":82}],1023:[function(require,module,exports){
 arguments[4][83][0].apply(exports,arguments)
-},{"./format/formatDate":984,"./is/bn":1002,"./is/buffer":1004,"./is/function":1007,"./is/object":1015,"./is/u8a":1020,"./u8a/toHex":1049,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"chalk":3807,"dup":83}],1024:[function(require,module,exports){
+},{"./format/formatDate":984,"./is/bn":1002,"./is/buffer":1004,"./is/function":1007,"./is/object":1015,"./is/u8a":1020,"./u8a/toHex":1049,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"chalk":3807,"dup":83}],1024:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":1025,"./toU8a":1026,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],1025:[function(require,module,exports){
 arguments[4][85][0].apply(exports,arguments)
@@ -31187,9 +31220,9 @@ arguments[4][90][0].apply(exports,arguments)
 arguments[4][91][0].apply(exports,arguments)
 },{"dup":91}],1032:[function(require,module,exports){
 arguments[4][92][0].apply(exports,arguments)
-},{"dup":92,"util":4371}],1033:[function(require,module,exports){
+},{"dup":92,"util":4398}],1033:[function(require,module,exports){
 arguments[4][93][0].apply(exports,arguments)
-},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4371}],1034:[function(require,module,exports){
+},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4398}],1034:[function(require,module,exports){
 arguments[4][94][0].apply(exports,arguments)
 },{"dup":94}],1035:[function(require,module,exports){
 arguments[4][95][0].apply(exports,arguments)
@@ -32114,7 +32147,7 @@ arguments[4][81][0].apply(exports,arguments)
 arguments[4][82][0].apply(exports,arguments)
 },{"../u8a/toU8a":1145,"./string":1111,"@babel/runtime/helpers/interopRequireDefault":8,"dup":82}],1117:[function(require,module,exports){
 arguments[4][83][0].apply(exports,arguments)
-},{"./format/formatDate":1078,"./is/bn":1096,"./is/buffer":1098,"./is/function":1101,"./is/object":1109,"./is/u8a":1114,"./u8a/toHex":1143,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"chalk":3807,"dup":83}],1118:[function(require,module,exports){
+},{"./format/formatDate":1078,"./is/bn":1096,"./is/buffer":1098,"./is/function":1101,"./is/object":1109,"./is/u8a":1114,"./u8a/toHex":1143,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"chalk":3807,"dup":83}],1118:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":1119,"./toU8a":1120,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],1119:[function(require,module,exports){
 arguments[4][85][0].apply(exports,arguments)
@@ -32132,9 +32165,9 @@ arguments[4][90][0].apply(exports,arguments)
 arguments[4][91][0].apply(exports,arguments)
 },{"dup":91}],1126:[function(require,module,exports){
 arguments[4][92][0].apply(exports,arguments)
-},{"dup":92,"util":4371}],1127:[function(require,module,exports){
+},{"dup":92,"util":4398}],1127:[function(require,module,exports){
 arguments[4][93][0].apply(exports,arguments)
-},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4371}],1128:[function(require,module,exports){
+},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4398}],1128:[function(require,module,exports){
 arguments[4][94][0].apply(exports,arguments)
 },{"dup":94}],1129:[function(require,module,exports){
 arguments[4][95][0].apply(exports,arguments)
@@ -32739,7 +32772,7 @@ arguments[4][81][0].apply(exports,arguments)
 arguments[4][82][0].apply(exports,arguments)
 },{"../u8a/toU8a":1245,"./string":1211,"@babel/runtime/helpers/interopRequireDefault":8,"dup":82}],1217:[function(require,module,exports){
 arguments[4][83][0].apply(exports,arguments)
-},{"./format/formatDate":1178,"./is/bn":1196,"./is/buffer":1198,"./is/function":1201,"./is/object":1209,"./is/u8a":1214,"./u8a/toHex":1243,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"chalk":3807,"dup":83}],1218:[function(require,module,exports){
+},{"./format/formatDate":1178,"./is/bn":1196,"./is/buffer":1198,"./is/function":1201,"./is/object":1209,"./is/u8a":1214,"./u8a/toHex":1243,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"chalk":3807,"dup":83}],1218:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":1219,"./toU8a":1220,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],1219:[function(require,module,exports){
 arguments[4][85][0].apply(exports,arguments)
@@ -32757,9 +32790,9 @@ arguments[4][90][0].apply(exports,arguments)
 arguments[4][91][0].apply(exports,arguments)
 },{"dup":91}],1226:[function(require,module,exports){
 arguments[4][92][0].apply(exports,arguments)
-},{"dup":92,"util":4371}],1227:[function(require,module,exports){
+},{"dup":92,"util":4398}],1227:[function(require,module,exports){
 arguments[4][93][0].apply(exports,arguments)
-},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4371}],1228:[function(require,module,exports){
+},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4398}],1228:[function(require,module,exports){
 arguments[4][94][0].apply(exports,arguments)
 },{"dup":94}],1229:[function(require,module,exports){
 arguments[4][95][0].apply(exports,arguments)
@@ -33682,7 +33715,7 @@ arguments[4][81][0].apply(exports,arguments)
 arguments[4][82][0].apply(exports,arguments)
 },{"../u8a/toU8a":1344,"./string":1310,"@babel/runtime/helpers/interopRequireDefault":8,"dup":82}],1316:[function(require,module,exports){
 arguments[4][83][0].apply(exports,arguments)
-},{"./format/formatDate":1277,"./is/bn":1295,"./is/buffer":1297,"./is/function":1300,"./is/object":1308,"./is/u8a":1313,"./u8a/toHex":1342,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"chalk":3807,"dup":83}],1317:[function(require,module,exports){
+},{"./format/formatDate":1277,"./is/bn":1295,"./is/buffer":1297,"./is/function":1300,"./is/object":1308,"./is/u8a":1313,"./u8a/toHex":1342,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"chalk":3807,"dup":83}],1317:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":1318,"./toU8a":1319,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],1318:[function(require,module,exports){
 arguments[4][85][0].apply(exports,arguments)
@@ -33700,9 +33733,9 @@ arguments[4][90][0].apply(exports,arguments)
 arguments[4][91][0].apply(exports,arguments)
 },{"dup":91}],1325:[function(require,module,exports){
 arguments[4][92][0].apply(exports,arguments)
-},{"dup":92,"util":4371}],1326:[function(require,module,exports){
+},{"dup":92,"util":4398}],1326:[function(require,module,exports){
 arguments[4][93][0].apply(exports,arguments)
-},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4371}],1327:[function(require,module,exports){
+},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4398}],1327:[function(require,module,exports){
 arguments[4][94][0].apply(exports,arguments)
 },{"dup":94}],1328:[function(require,module,exports){
 arguments[4][95][0].apply(exports,arguments)
@@ -47590,7 +47623,7 @@ arguments[4][81][0].apply(exports,arguments)
 arguments[4][82][0].apply(exports,arguments)
 },{"../u8a/toU8a":1662,"./string":1628,"@babel/runtime/helpers/interopRequireDefault":8,"dup":82}],1634:[function(require,module,exports){
 arguments[4][83][0].apply(exports,arguments)
-},{"./format/formatDate":1595,"./is/bn":1613,"./is/buffer":1615,"./is/function":1618,"./is/object":1626,"./is/u8a":1631,"./u8a/toHex":1660,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"chalk":3807,"dup":83}],1635:[function(require,module,exports){
+},{"./format/formatDate":1595,"./is/bn":1613,"./is/buffer":1615,"./is/function":1618,"./is/object":1626,"./is/u8a":1631,"./u8a/toHex":1660,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"chalk":3807,"dup":83}],1635:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":1636,"./toU8a":1637,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],1636:[function(require,module,exports){
 arguments[4][85][0].apply(exports,arguments)
@@ -47608,9 +47641,9 @@ arguments[4][90][0].apply(exports,arguments)
 arguments[4][91][0].apply(exports,arguments)
 },{"dup":91}],1643:[function(require,module,exports){
 arguments[4][92][0].apply(exports,arguments)
-},{"dup":92,"util":4371}],1644:[function(require,module,exports){
+},{"dup":92,"util":4398}],1644:[function(require,module,exports){
 arguments[4][93][0].apply(exports,arguments)
-},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4371}],1645:[function(require,module,exports){
+},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4398}],1645:[function(require,module,exports){
 arguments[4][94][0].apply(exports,arguments)
 },{"dup":94}],1646:[function(require,module,exports){
 arguments[4][95][0].apply(exports,arguments)
@@ -49580,7 +49613,7 @@ arguments[4][81][0].apply(exports,arguments)
 arguments[4][82][0].apply(exports,arguments)
 },{"../u8a/toU8a":1787,"./string":1752,"@babel/runtime/helpers/interopRequireDefault":8,"dup":82}],1758:[function(require,module,exports){
 arguments[4][83][0].apply(exports,arguments)
-},{"./format/formatDate":1719,"./is/bn":1737,"./is/buffer":1739,"./is/function":1742,"./is/object":1750,"./is/u8a":1755,"./u8a/toHex":1785,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"chalk":3807,"dup":83}],1759:[function(require,module,exports){
+},{"./format/formatDate":1719,"./is/bn":1737,"./is/buffer":1739,"./is/function":1742,"./is/object":1750,"./is/u8a":1755,"./u8a/toHex":1785,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"chalk":3807,"dup":83}],1759:[function(require,module,exports){
 arguments[4][112][0].apply(exports,arguments)
 },{"dup":112}],1760:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
@@ -49600,9 +49633,9 @@ arguments[4][90][0].apply(exports,arguments)
 arguments[4][91][0].apply(exports,arguments)
 },{"dup":91}],1768:[function(require,module,exports){
 arguments[4][92][0].apply(exports,arguments)
-},{"dup":92,"util":4371}],1769:[function(require,module,exports){
+},{"dup":92,"util":4398}],1769:[function(require,module,exports){
 arguments[4][93][0].apply(exports,arguments)
-},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4371}],1770:[function(require,module,exports){
+},{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"dup":93,"util":4398}],1770:[function(require,module,exports){
 arguments[4][94][0].apply(exports,arguments)
 },{"dup":94}],1771:[function(require,module,exports){
 arguments[4][95][0].apply(exports,arguments)
@@ -49663,7 +49696,7 @@ if (!global.crypto.getRandomValues) {
 }
 
 }).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"crypto":4248}],1789:[function(require,module,exports){
+},{"crypto":4249}],1789:[function(require,module,exports){
 // Copyright 2019-2020 @polkadot/wasm-crypto authors & contributors
 // This software may be modified and distributed under the terms
 // of the Apache-2.0 license. See the LICENSE file for details.
@@ -50150,7 +50183,7 @@ wasmPromise.then((_wasm) => { wasm = _wasm });
 
 
 }).call(this,require("buffer").Buffer)
-},{"./wasm_promise":1794,"@polkadot/util":1734,"buffer":4239,"crypto":4248}],1793:[function(require,module,exports){
+},{"./wasm_promise":1794,"@polkadot/util":1734,"buffer":4239,"crypto":4249}],1793:[function(require,module,exports){
 // Copyright 2019-2020 @polkadot/wasm-crypto authors & contributors
 // This software may be modified and distributed under the terms
 // of the Apache-2.0 license. See the LICENSE file for details.
@@ -53361,7 +53394,7 @@ function logger(_type) {
   };
 }
 }).call(this,require('_process'))
-},{"./format/formatDate":2254,"./is/bn":2272,"./is/buffer":2274,"./is/function":2277,"./is/object":2285,"./is/u8a":2290,"./u8a/toHex":2318,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"chalk":3807}],2295:[function(require,module,exports){
+},{"./format/formatDate":2254,"./is/bn":2272,"./is/buffer":2274,"./is/function":2277,"./is/object":2285,"./is/u8a":2290,"./u8a/toHex":2318,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"chalk":3807}],2295:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":2296,"./toU8a":2297,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],2296:[function(require,module,exports){
 arguments[4][800][0].apply(exports,arguments)
@@ -53788,7 +53821,7 @@ module.exports={
 
 },{}],2323:[function(require,module,exports){
 arguments[4][596][0].apply(exports,arguments)
-},{"../base":1805,"./Combinator":2324,"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/defineProperty":7,"@babel/runtime/helpers/interopRequireDefault":8,"@polkadot/util":2269,"dup":596,"rxjs":3946,"rxjs/operators":4145,"timers":4367}],2324:[function(require,module,exports){
+},{"../base":1805,"./Combinator":2324,"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/defineProperty":7,"@babel/runtime/helpers/interopRequireDefault":8,"@polkadot/util":2269,"dup":596,"rxjs":3946,"rxjs/operators":4145,"timers":4392}],2324:[function(require,module,exports){
 arguments[4][597][0].apply(exports,arguments)
 },{"@babel/runtime/helpers/classPrivateFieldLooseBase":5,"@babel/runtime/helpers/classPrivateFieldLooseKey":6,"@babel/runtime/helpers/interopRequireDefault":8,"@polkadot/util":2269,"dup":597}],2325:[function(require,module,exports){
 arguments[4][598][0].apply(exports,arguments)
@@ -59998,7 +60031,7 @@ function logger(_type) {
   };
 }
 }).call(this,require('_process'))
-},{"./format/formatDate":2533,"./is":2558,"./is/bn":2551,"./is/function":2556,"./is/object":2564,"./is/u8a":2569,"./u8a/toHex":2592,"./u8a/toU8a":2594,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329}],2574:[function(require,module,exports){
+},{"./format/formatDate":2533,"./is":2558,"./is/bn":2551,"./is/function":2556,"./is/object":2564,"./is/u8a":2569,"./u8a/toHex":2592,"./u8a/toU8a":2594,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331}],2574:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":2575,"./toU8a":2576,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],2575:[function(require,module,exports){
 arguments[4][800][0].apply(exports,arguments)
@@ -64655,7 +64688,7 @@ arguments[4][796][0].apply(exports,arguments)
 arguments[4][797][0].apply(exports,arguments)
 },{"../u8a/eq":2870,"@babel/runtime/helpers/interopRequireDefault":8,"dup":797}],2857:[function(require,module,exports){
 arguments[4][2573][0].apply(exports,arguments)
-},{"./format/formatDate":2817,"./is":2842,"./is/bn":2835,"./is/function":2840,"./is/object":2848,"./is/u8a":2853,"./u8a/toHex":2876,"./u8a/toU8a":2878,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"dup":2573}],2858:[function(require,module,exports){
+},{"./format/formatDate":2817,"./is":2842,"./is/bn":2835,"./is/function":2840,"./is/object":2848,"./is/u8a":2853,"./u8a/toHex":2876,"./u8a/toU8a":2878,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"dup":2573}],2858:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":2859,"./toU8a":2860,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],2859:[function(require,module,exports){
 arguments[4][800][0].apply(exports,arguments)
@@ -65893,7 +65926,7 @@ arguments[4][796][0].apply(exports,arguments)
 arguments[4][797][0].apply(exports,arguments)
 },{"../u8a/eq":2977,"@babel/runtime/helpers/interopRequireDefault":8,"dup":797}],2964:[function(require,module,exports){
 arguments[4][2573][0].apply(exports,arguments)
-},{"./format/formatDate":2924,"./is":2949,"./is/bn":2942,"./is/function":2947,"./is/object":2955,"./is/u8a":2960,"./u8a/toHex":2983,"./u8a/toU8a":2985,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"dup":2573}],2965:[function(require,module,exports){
+},{"./format/formatDate":2924,"./is":2949,"./is/bn":2942,"./is/function":2947,"./is/object":2955,"./is/u8a":2960,"./u8a/toHex":2983,"./u8a/toU8a":2985,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"dup":2573}],2965:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":2966,"./toU8a":2967,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],2966:[function(require,module,exports){
 arguments[4][800][0].apply(exports,arguments)
@@ -66499,7 +66532,7 @@ arguments[4][796][0].apply(exports,arguments)
 arguments[4][797][0].apply(exports,arguments)
 },{"../u8a/eq":3075,"@babel/runtime/helpers/interopRequireDefault":8,"dup":797}],3062:[function(require,module,exports){
 arguments[4][2573][0].apply(exports,arguments)
-},{"./format/formatDate":3022,"./is":3047,"./is/bn":3040,"./is/function":3045,"./is/object":3053,"./is/u8a":3058,"./u8a/toHex":3081,"./u8a/toU8a":3083,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"dup":2573}],3063:[function(require,module,exports){
+},{"./format/formatDate":3022,"./is":3047,"./is/bn":3040,"./is/function":3045,"./is/object":3053,"./is/u8a":3058,"./u8a/toHex":3081,"./u8a/toU8a":3083,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"dup":2573}],3063:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":3064,"./toU8a":3065,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],3064:[function(require,module,exports){
 arguments[4][800][0].apply(exports,arguments)
@@ -67470,7 +67503,7 @@ arguments[4][796][0].apply(exports,arguments)
 arguments[4][797][0].apply(exports,arguments)
 },{"../u8a/eq":3171,"@babel/runtime/helpers/interopRequireDefault":8,"dup":797}],3158:[function(require,module,exports){
 arguments[4][2573][0].apply(exports,arguments)
-},{"./format/formatDate":3118,"./is":3143,"./is/bn":3136,"./is/function":3141,"./is/object":3149,"./is/u8a":3154,"./u8a/toHex":3177,"./u8a/toU8a":3179,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"dup":2573}],3159:[function(require,module,exports){
+},{"./format/formatDate":3118,"./is":3143,"./is/bn":3136,"./is/function":3141,"./is/object":3149,"./is/u8a":3154,"./u8a/toHex":3177,"./u8a/toU8a":3179,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"dup":2573}],3159:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":3160,"./toU8a":3161,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],3160:[function(require,module,exports){
 arguments[4][800][0].apply(exports,arguments)
@@ -80983,7 +81016,7 @@ arguments[4][796][0].apply(exports,arguments)
 arguments[4][797][0].apply(exports,arguments)
 },{"../u8a/eq":3512,"@babel/runtime/helpers/interopRequireDefault":8,"dup":797}],3499:[function(require,module,exports){
 arguments[4][2573][0].apply(exports,arguments)
-},{"./format/formatDate":3459,"./is":3484,"./is/bn":3477,"./is/function":3482,"./is/object":3490,"./is/u8a":3495,"./u8a/toHex":3518,"./u8a/toU8a":3520,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"dup":2573}],3500:[function(require,module,exports){
+},{"./format/formatDate":3459,"./is":3484,"./is/bn":3477,"./is/function":3482,"./is/object":3490,"./is/u8a":3495,"./u8a/toHex":3518,"./u8a/toU8a":3520,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"dup":2573}],3500:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":3501,"./toU8a":3502,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],3501:[function(require,module,exports){
 arguments[4][800][0].apply(exports,arguments)
@@ -82940,7 +82973,7 @@ arguments[4][796][0].apply(exports,arguments)
 arguments[4][797][0].apply(exports,arguments)
 },{"../u8a/eq":3760,"@babel/runtime/helpers/interopRequireDefault":8,"dup":797}],3742:[function(require,module,exports){
 arguments[4][798][0].apply(exports,arguments)
-},{"./format/formatDate":3702,"./is":3727,"./is/bn":3720,"./is/function":3725,"./is/object":3733,"./is/u8a":3738,"./u8a/toHex":3766,"./u8a/toU8a":3768,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4329,"dup":798}],3743:[function(require,module,exports){
+},{"./format/formatDate":3702,"./is":3727,"./is/bn":3720,"./is/function":3725,"./is/object":3733,"./is/u8a":3738,"./u8a/toHex":3766,"./u8a/toU8a":3768,"@babel/runtime/helpers/interopRequireDefault":8,"_process":4331,"dup":798}],3743:[function(require,module,exports){
 arguments[4][84][0].apply(exports,arguments)
 },{"./toHex":3744,"./toU8a":3745,"@babel/runtime/helpers/interopRequireDefault":8,"dup":84}],3744:[function(require,module,exports){
 arguments[4][800][0].apply(exports,arguments)
@@ -108797,7 +108830,7 @@ CipherBase.prototype._toString = function (value, enc, fin) {
 
 module.exports = CipherBase
 
-},{"inherits":3910,"safe-buffer":4146,"stream":4365,"string_decoder":4366}],3811:[function(require,module,exports){
+},{"inherits":3910,"safe-buffer":4146,"stream":4371,"string_decoder":4391}],3811:[function(require,module,exports){
 /* MIT license */
 /* eslint-disable no-mixed-operators */
 const cssKeywords = require('color-name');
@@ -120210,7 +120243,7 @@ HashBase.prototype._digest = function () {
 
 module.exports = HashBase
 
-},{"inherits":3910,"safe-buffer":4146,"stream":4365}],3897:[function(require,module,exports){
+},{"inherits":3910,"safe-buffer":4146,"stream":4371}],3897:[function(require,module,exports){
 var hash = exports;
 
 hash.utils = require('./hash/utils');
@@ -122295,7 +122328,7 @@ module.exports = self.fetch.bind(self);
 })();
 
 }).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"_process":4329}],3915:[function(require,module,exports){
+},{"_process":4331}],3915:[function(require,module,exports){
 'use strict';
 
 var toPosInt = require('es5-ext/number/to-pos-integer')
@@ -123701,7 +123734,7 @@ module.exports = (function () {
 }());
 
 }).call(this,require('_process'),require("timers").setImmediate)
-},{"_process":4329,"timers":4367}],3938:[function(require,module,exports){
+},{"_process":4331,"timers":4392}],3938:[function(require,module,exports){
 exports.pbkdf2 = require('./lib/async')
 exports.pbkdf2Sync = require('./lib/sync')
 
@@ -123811,7 +123844,7 @@ module.exports = function (password, salt, iterations, keylen, digest, callback)
 }
 
 }).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"./default-encoding":3940,"./precondition":3941,"./sync":3942,"./to-buffer":3943,"_process":4329,"safe-buffer":4146}],3940:[function(require,module,exports){
+},{"./default-encoding":3940,"./precondition":3941,"./sync":3942,"./to-buffer":3943,"_process":4331,"safe-buffer":4146}],3940:[function(require,module,exports){
 (function (process){
 var defaultEncoding
 /* istanbul ignore next */
@@ -123827,7 +123860,7 @@ if (process.browser) {
 module.exports = defaultEncoding
 
 }).call(this,require('_process'))
-},{"_process":4329}],3941:[function(require,module,exports){
+},{"_process":4331}],3941:[function(require,module,exports){
 var MAX_ALLOC = Math.pow(2, 30) - 1 // default in iojs
 
 module.exports = function (iterations, keylen) {
@@ -124024,7 +124057,7 @@ function randomBytes (size, cb) {
 }
 
 }).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"_process":4329,"safe-buffer":4146}],3945:[function(require,module,exports){
+},{"_process":4331,"safe-buffer":4146}],3945:[function(require,module,exports){
 'use strict'
 var Buffer = require('buffer').Buffer
 var inherits = require('inherits')
@@ -134657,7 +134690,7 @@ async function scrypt (key, salt, N, r, p, dkLen, progressCallback, promiseInter
 
 module.exports = scrypt
 
-},{"./utils":4150,"crypto":4248}],4149:[function(require,module,exports){
+},{"./utils":4150,"crypto":4249}],4149:[function(require,module,exports){
 const crypto = require('crypto')
 const {
   checkAndInit,
@@ -134685,7 +134718,7 @@ function scrypt (key, salt, N, r, p, dkLen, progressCallback) {
 
 module.exports = scrypt
 
-},{"./utils":4150,"crypto":4248}],4150:[function(require,module,exports){
+},{"./utils":4150,"crypto":4249}],4150:[function(require,module,exports){
 (function (Buffer,setImmediate){
 const crypto = require('crypto')
 const MAX_VALUE = 0x7fffffff
@@ -134905,7 +134938,7 @@ module.exports = {
 }
 
 }).call(this,require("buffer").Buffer,require("timers").setImmediate)
-},{"buffer":4239,"crypto":4248,"timers":4367}],4151:[function(require,module,exports){
+},{"buffer":4239,"crypto":4249,"timers":4392}],4151:[function(require,module,exports){
 var Buffer = require('safe-buffer').Buffer
 
 // prototype class for hash functions
@@ -139912,7 +139945,7 @@ Entity.prototype.encode = function encode(data, enc, /* internal */ reporter) {
   return this._getEncoder(enc).encode(data, reporter);
 };
 
-},{"./decoders":4185,"./encoders":4188,"inherits":4309}],4178:[function(require,module,exports){
+},{"./decoders":4185,"./encoders":4188,"inherits":4311}],4178:[function(require,module,exports){
 'use strict';
 
 const inherits = require('inherits');
@@ -140067,7 +140100,7 @@ EncoderBuffer.prototype.join = function join(out, offset) {
   return out;
 };
 
-},{"../base/reporter":4181,"inherits":4309,"safer-buffer":4356}],4179:[function(require,module,exports){
+},{"../base/reporter":4181,"inherits":4311,"safer-buffer":4362}],4179:[function(require,module,exports){
 'use strict';
 
 const base = exports;
@@ -140717,7 +140750,7 @@ Node.prototype._isPrintstr = function isPrintstr(str) {
   return /^[A-Za-z0-9 '()+,-./:=?]*$/.test(str);
 };
 
-},{"../base/buffer":4178,"../base/reporter":4181,"minimalistic-assert":4315}],4181:[function(require,module,exports){
+},{"../base/buffer":4178,"../base/reporter":4181,"minimalistic-assert":4317}],4181:[function(require,module,exports){
 'use strict';
 
 const inherits = require('inherits');
@@ -140842,7 +140875,7 @@ ReporterError.prototype.rethrow = function rethrow(msg) {
   return this;
 };
 
-},{"inherits":4309}],4182:[function(require,module,exports){
+},{"inherits":4311}],4182:[function(require,module,exports){
 'use strict';
 
 // Helper
@@ -141262,7 +141295,7 @@ function derDecodeLen(buf, primitive, fail) {
   return len;
 }
 
-},{"../base/buffer":4178,"../base/node":4180,"../constants/der":4182,"bn.js":4190,"inherits":4309}],4185:[function(require,module,exports){
+},{"../base/buffer":4178,"../base/node":4180,"../constants/der":4182,"bn.js":4190,"inherits":4311}],4185:[function(require,module,exports){
 'use strict';
 
 const decoders = exports;
@@ -141323,7 +141356,7 @@ PEMDecoder.prototype.decode = function decode(data, options) {
   return DERDecoder.prototype.decode.call(this, input, options);
 };
 
-},{"./der":4184,"inherits":4309,"safer-buffer":4356}],4187:[function(require,module,exports){
+},{"./der":4184,"inherits":4311,"safer-buffer":4362}],4187:[function(require,module,exports){
 'use strict';
 
 const inherits = require('inherits');
@@ -141620,7 +141653,7 @@ function encodeTag(tag, primitive, cls, reporter) {
   return res;
 }
 
-},{"../base/node":4180,"../constants/der":4182,"inherits":4309,"safer-buffer":4356}],4188:[function(require,module,exports){
+},{"../base/node":4180,"../constants/der":4182,"inherits":4311,"safer-buffer":4362}],4188:[function(require,module,exports){
 'use strict';
 
 const encoders = exports;
@@ -141653,7 +141686,7 @@ PEMEncoder.prototype.encode = function encode(data, options) {
   return out.join('\n');
 };
 
-},{"./der":4187,"inherits":4309}],4190:[function(require,module,exports){
+},{"./der":4187,"inherits":4311}],4190:[function(require,module,exports){
 arguments[4][3837][0].apply(exports,arguments)
 },{"buffer":4194,"dup":3837}],4191:[function(require,module,exports){
 'use strict'
@@ -142045,7 +142078,7 @@ AES.prototype.scrub = function () {
 
 module.exports.AES = AES
 
-},{"safe-buffer":4355}],4196:[function(require,module,exports){
+},{"safe-buffer":4361}],4196:[function(require,module,exports){
 var aes = require('./aes')
 var Buffer = require('safe-buffer').Buffer
 var Transform = require('cipher-base')
@@ -142164,7 +142197,7 @@ StreamCipher.prototype.setAAD = function setAAD (buf) {
 
 module.exports = StreamCipher
 
-},{"./aes":4195,"./ghash":4200,"./incr32":4201,"buffer-xor":4238,"cipher-base":4240,"inherits":4309,"safe-buffer":4355}],4197:[function(require,module,exports){
+},{"./aes":4195,"./ghash":4200,"./incr32":4201,"buffer-xor":4238,"cipher-base":4241,"inherits":4311,"safe-buffer":4361}],4197:[function(require,module,exports){
 var ciphers = require('./encrypter')
 var deciphers = require('./decrypter')
 var modes = require('./modes/list.json')
@@ -142305,7 +142338,7 @@ function createDecipher (suite, password) {
 exports.createDecipher = createDecipher
 exports.createDecipheriv = createDecipheriv
 
-},{"./aes":4195,"./authCipher":4196,"./modes":4208,"./streamCipher":4211,"cipher-base":4240,"evp_bytestokey":4278,"inherits":4309,"safe-buffer":4355}],4199:[function(require,module,exports){
+},{"./aes":4195,"./authCipher":4196,"./modes":4208,"./streamCipher":4211,"cipher-base":4241,"evp_bytestokey":4279,"inherits":4311,"safe-buffer":4361}],4199:[function(require,module,exports){
 var MODES = require('./modes')
 var AuthCipher = require('./authCipher')
 var Buffer = require('safe-buffer').Buffer
@@ -142421,7 +142454,7 @@ function createCipher (suite, password) {
 exports.createCipheriv = createCipheriv
 exports.createCipher = createCipher
 
-},{"./aes":4195,"./authCipher":4196,"./modes":4208,"./streamCipher":4211,"cipher-base":4240,"evp_bytestokey":4278,"inherits":4309,"safe-buffer":4355}],4200:[function(require,module,exports){
+},{"./aes":4195,"./authCipher":4196,"./modes":4208,"./streamCipher":4211,"cipher-base":4241,"evp_bytestokey":4279,"inherits":4311,"safe-buffer":4361}],4200:[function(require,module,exports){
 var Buffer = require('safe-buffer').Buffer
 var ZEROES = Buffer.alloc(16, 0)
 
@@ -142512,7 +142545,7 @@ GHASH.prototype.final = function (abl, bl) {
 
 module.exports = GHASH
 
-},{"safe-buffer":4355}],4201:[function(require,module,exports){
+},{"safe-buffer":4361}],4201:[function(require,module,exports){
 function incr32 (iv) {
   var len = iv.length
   var item
@@ -142583,7 +142616,7 @@ exports.encrypt = function (self, data, decrypt) {
   return out
 }
 
-},{"buffer-xor":4238,"safe-buffer":4355}],4204:[function(require,module,exports){
+},{"buffer-xor":4238,"safe-buffer":4361}],4204:[function(require,module,exports){
 var Buffer = require('safe-buffer').Buffer
 
 function encryptByte (self, byteParam, decrypt) {
@@ -142627,7 +142660,7 @@ exports.encrypt = function (self, chunk, decrypt) {
   return out
 }
 
-},{"safe-buffer":4355}],4205:[function(require,module,exports){
+},{"safe-buffer":4361}],4205:[function(require,module,exports){
 var Buffer = require('safe-buffer').Buffer
 
 function encryptByte (self, byteParam, decrypt) {
@@ -142654,7 +142687,7 @@ exports.encrypt = function (self, chunk, decrypt) {
   return out
 }
 
-},{"safe-buffer":4355}],4206:[function(require,module,exports){
+},{"safe-buffer":4361}],4206:[function(require,module,exports){
 var xor = require('buffer-xor')
 var Buffer = require('safe-buffer').Buffer
 var incr32 = require('../incr32')
@@ -142686,7 +142719,7 @@ exports.encrypt = function (self, chunk) {
   return xor(chunk, pad)
 }
 
-},{"../incr32":4201,"buffer-xor":4238,"safe-buffer":4355}],4207:[function(require,module,exports){
+},{"../incr32":4201,"buffer-xor":4238,"safe-buffer":4361}],4207:[function(require,module,exports){
 exports.encrypt = function (self, block) {
   return self._cipher.encryptBlock(block)
 }
@@ -142957,7 +142990,7 @@ StreamCipher.prototype._final = function () {
 
 module.exports = StreamCipher
 
-},{"./aes":4195,"cipher-base":4240,"inherits":4309,"safe-buffer":4355}],4212:[function(require,module,exports){
+},{"./aes":4195,"cipher-base":4241,"inherits":4311,"safe-buffer":4361}],4212:[function(require,module,exports){
 var DES = require('browserify-des')
 var aes = require('browserify-aes/browser')
 var aesModes = require('browserify-aes/modes')
@@ -143026,7 +143059,7 @@ exports.createDecipher = exports.Decipher = createDecipher
 exports.createDecipheriv = exports.Decipheriv = createDecipheriv
 exports.listCiphers = exports.getCiphers = getCiphers
 
-},{"browserify-aes/browser":4197,"browserify-aes/modes":4208,"browserify-des":4213,"browserify-des/modes":4214,"evp_bytestokey":4278}],4213:[function(require,module,exports){
+},{"browserify-aes/browser":4197,"browserify-aes/modes":4208,"browserify-des":4213,"browserify-des/modes":4214,"evp_bytestokey":4279}],4213:[function(require,module,exports){
 var CipherBase = require('cipher-base')
 var des = require('des.js')
 var inherits = require('inherits')
@@ -143078,7 +143111,7 @@ DES.prototype._final = function () {
   return Buffer.from(this._des.final())
 }
 
-},{"cipher-base":4240,"des.js":4249,"inherits":4309,"safe-buffer":4355}],4214:[function(require,module,exports){
+},{"cipher-base":4241,"des.js":4250,"inherits":4311,"safe-buffer":4361}],4214:[function(require,module,exports){
 exports['des-ecb'] = {
   key: 8,
   iv: 0
@@ -143148,7 +143181,7 @@ function getr(priv) {
 }
 
 }).call(this,require("buffer").Buffer)
-},{"bn.js":4216,"buffer":4239,"randombytes":4337}],4216:[function(require,module,exports){
+},{"bn.js":4216,"buffer":4239,"randombytes":4343}],4216:[function(require,module,exports){
 arguments[4][3837][0].apply(exports,arguments)
 },{"buffer":4194,"dup":3837}],4217:[function(require,module,exports){
 module.exports = require('./browser/algorithms.json')
@@ -143411,7 +143444,7 @@ module.exports = {
   createVerify: createVerify
 }
 
-},{"./algorithms.json":4218,"./sign":4221,"./verify":4222,"create-hash":4244,"inherits":4309,"readable-stream":4237,"safe-buffer":4355}],4221:[function(require,module,exports){
+},{"./algorithms.json":4218,"./sign":4221,"./verify":4222,"create-hash":4245,"inherits":4311,"readable-stream":4237,"safe-buffer":4361}],4221:[function(require,module,exports){
 // much of this based on https://github.com/indutny/self-signed/blob/gh-pages/lib/rsa.js
 var Buffer = require('safe-buffer').Buffer
 var createHmac = require('create-hmac')
@@ -143556,7 +143589,7 @@ module.exports = sign
 module.exports.getKey = getKey
 module.exports.makeKey = makeKey
 
-},{"./curves.json":4219,"bn.js":4192,"browserify-rsa":4215,"create-hmac":4246,"elliptic":4260,"parse-asn1":4321,"safe-buffer":4355}],4222:[function(require,module,exports){
+},{"./curves.json":4219,"bn.js":4192,"browserify-rsa":4215,"create-hmac":4247,"elliptic":4261,"parse-asn1":4323,"safe-buffer":4361}],4222:[function(require,module,exports){
 // much of this based on https://github.com/indutny/self-signed/blob/gh-pages/lib/rsa.js
 var Buffer = require('safe-buffer').Buffer
 var BN = require('bn.js')
@@ -143642,7 +143675,7 @@ function checkValue (b, q) {
 
 module.exports = verify
 
-},{"./curves.json":4219,"bn.js":4192,"elliptic":4260,"parse-asn1":4321,"safe-buffer":4355}],4223:[function(require,module,exports){
+},{"./curves.json":4219,"bn.js":4192,"elliptic":4261,"parse-asn1":4323,"safe-buffer":4361}],4223:[function(require,module,exports){
 'use strict';
 
 function _inheritsLoose(subClass, superClass) { subClass.prototype = Object.create(superClass.prototype); subClass.prototype.constructor = subClass; subClass.__proto__ = superClass; }
@@ -143913,7 +143946,7 @@ Object.defineProperty(Duplex.prototype, 'destroyed', {
   }
 });
 }).call(this,require('_process'))
-},{"./_stream_readable":4226,"./_stream_writable":4228,"_process":4329,"inherits":4309}],4225:[function(require,module,exports){
+},{"./_stream_readable":4226,"./_stream_writable":4228,"_process":4331,"inherits":4311}],4225:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -143953,7 +143986,7 @@ function PassThrough(options) {
 PassThrough.prototype._transform = function (chunk, encoding, cb) {
   cb(null, chunk);
 };
-},{"./_stream_transform":4227,"inherits":4309}],4226:[function(require,module,exports){
+},{"./_stream_transform":4227,"inherits":4311}],4226:[function(require,module,exports){
 (function (process,global){
 // Copyright Joyent, Inc. and other Node contributors.
 //
@@ -145080,7 +145113,7 @@ function indexOf(xs, x) {
   return -1;
 }
 }).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"../errors":4223,"./_stream_duplex":4224,"./internal/streams/async_iterator":4229,"./internal/streams/buffer_list":4230,"./internal/streams/destroy":4231,"./internal/streams/from":4233,"./internal/streams/state":4235,"./internal/streams/stream":4236,"_process":4329,"buffer":4239,"events":4277,"inherits":4309,"string_decoder/":4366,"util":4194}],4227:[function(require,module,exports){
+},{"../errors":4223,"./_stream_duplex":4224,"./internal/streams/async_iterator":4229,"./internal/streams/buffer_list":4230,"./internal/streams/destroy":4231,"./internal/streams/from":4233,"./internal/streams/state":4235,"./internal/streams/stream":4236,"_process":4331,"buffer":4239,"events":4278,"inherits":4311,"string_decoder/":4391,"util":4194}],4227:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -145282,7 +145315,7 @@ function done(stream, er, data) {
   if (stream._transformState.transforming) throw new ERR_TRANSFORM_ALREADY_TRANSFORMING();
   return stream.push(null);
 }
-},{"../errors":4223,"./_stream_duplex":4224,"inherits":4309}],4228:[function(require,module,exports){
+},{"../errors":4223,"./_stream_duplex":4224,"inherits":4311}],4228:[function(require,module,exports){
 (function (process,global){
 // Copyright Joyent, Inc. and other Node contributors.
 //
@@ -145982,7 +146015,7 @@ Writable.prototype._destroy = function (err, cb) {
   cb(err);
 };
 }).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"../errors":4223,"./_stream_duplex":4224,"./internal/streams/destroy":4231,"./internal/streams/state":4235,"./internal/streams/stream":4236,"_process":4329,"buffer":4239,"inherits":4309,"util-deprecate":4368}],4229:[function(require,module,exports){
+},{"../errors":4223,"./_stream_duplex":4224,"./internal/streams/destroy":4231,"./internal/streams/state":4235,"./internal/streams/stream":4236,"_process":4331,"buffer":4239,"inherits":4311,"util-deprecate":4395}],4229:[function(require,module,exports){
 (function (process){
 'use strict';
 
@@ -146192,7 +146225,7 @@ var createReadableStreamAsyncIterator = function createReadableStreamAsyncIterat
 
 module.exports = createReadableStreamAsyncIterator;
 }).call(this,require('_process'))
-},{"./end-of-stream":4232,"_process":4329}],4230:[function(require,module,exports){
+},{"./end-of-stream":4232,"_process":4331}],4230:[function(require,module,exports){
 'use strict';
 
 function ownKeys(object, enumerableOnly) { var keys = Object.keys(object); if (Object.getOwnPropertySymbols) { var symbols = Object.getOwnPropertySymbols(object); if (enumerableOnly) symbols = symbols.filter(function (sym) { return Object.getOwnPropertyDescriptor(object, sym).enumerable; }); keys.push.apply(keys, symbols); } return keys; }
@@ -146511,7 +146544,7 @@ module.exports = {
   errorOrDestroy: errorOrDestroy
 };
 }).call(this,require('_process'))
-},{"_process":4329}],4232:[function(require,module,exports){
+},{"_process":4331}],4232:[function(require,module,exports){
 // Ported from https://github.com/mafintosh/end-of-stream with
 // permission from the author, Mathias Buus (@mafintosh).
 'use strict';
@@ -146750,7 +146783,7 @@ module.exports = {
 },{"../../../errors":4223}],4236:[function(require,module,exports){
 module.exports = require('events').EventEmitter;
 
-},{"events":4277}],4237:[function(require,module,exports){
+},{"events":4278}],4237:[function(require,module,exports){
 exports = module.exports = require('./lib/_stream_readable.js');
 exports.Stream = exports;
 exports.Readable = exports;
@@ -148556,9 +148589,75 @@ function numberIsNaN (obj) {
 }
 
 }).call(this,require("buffer").Buffer)
-},{"base64-js":4191,"buffer":4239,"ieee754":4308}],4240:[function(require,module,exports){
+},{"base64-js":4191,"buffer":4239,"ieee754":4310}],4240:[function(require,module,exports){
+module.exports = {
+  "100": "Continue",
+  "101": "Switching Protocols",
+  "102": "Processing",
+  "200": "OK",
+  "201": "Created",
+  "202": "Accepted",
+  "203": "Non-Authoritative Information",
+  "204": "No Content",
+  "205": "Reset Content",
+  "206": "Partial Content",
+  "207": "Multi-Status",
+  "208": "Already Reported",
+  "226": "IM Used",
+  "300": "Multiple Choices",
+  "301": "Moved Permanently",
+  "302": "Found",
+  "303": "See Other",
+  "304": "Not Modified",
+  "305": "Use Proxy",
+  "307": "Temporary Redirect",
+  "308": "Permanent Redirect",
+  "400": "Bad Request",
+  "401": "Unauthorized",
+  "402": "Payment Required",
+  "403": "Forbidden",
+  "404": "Not Found",
+  "405": "Method Not Allowed",
+  "406": "Not Acceptable",
+  "407": "Proxy Authentication Required",
+  "408": "Request Timeout",
+  "409": "Conflict",
+  "410": "Gone",
+  "411": "Length Required",
+  "412": "Precondition Failed",
+  "413": "Payload Too Large",
+  "414": "URI Too Long",
+  "415": "Unsupported Media Type",
+  "416": "Range Not Satisfiable",
+  "417": "Expectation Failed",
+  "418": "I'm a teapot",
+  "421": "Misdirected Request",
+  "422": "Unprocessable Entity",
+  "423": "Locked",
+  "424": "Failed Dependency",
+  "425": "Unordered Collection",
+  "426": "Upgrade Required",
+  "428": "Precondition Required",
+  "429": "Too Many Requests",
+  "431": "Request Header Fields Too Large",
+  "451": "Unavailable For Legal Reasons",
+  "500": "Internal Server Error",
+  "501": "Not Implemented",
+  "502": "Bad Gateway",
+  "503": "Service Unavailable",
+  "504": "Gateway Timeout",
+  "505": "HTTP Version Not Supported",
+  "506": "Variant Also Negotiates",
+  "507": "Insufficient Storage",
+  "508": "Loop Detected",
+  "509": "Bandwidth Limit Exceeded",
+  "510": "Not Extended",
+  "511": "Network Authentication Required"
+}
+
+},{}],4241:[function(require,module,exports){
 arguments[4][3810][0].apply(exports,arguments)
-},{"dup":3810,"inherits":4309,"safe-buffer":4355,"stream":4365,"string_decoder":4366}],4241:[function(require,module,exports){
+},{"dup":3810,"inherits":4311,"safe-buffer":4361,"stream":4371,"string_decoder":4391}],4242:[function(require,module,exports){
 (function (Buffer){
 // Copyright Joyent, Inc. and other Node contributors.
 //
@@ -148669,7 +148768,7 @@ function objectToString(o) {
 }
 
 }).call(this,{"isBuffer":require("../../is-buffer/index.js")})
-},{"../../is-buffer/index.js":4310}],4242:[function(require,module,exports){
+},{"../../is-buffer/index.js":4312}],4243:[function(require,module,exports){
 (function (Buffer){
 var elliptic = require('elliptic')
 var BN = require('bn.js')
@@ -148797,13 +148896,13 @@ function formatReturnValue (bn, enc, len) {
 }
 
 }).call(this,require("buffer").Buffer)
-},{"bn.js":4243,"buffer":4239,"elliptic":4260}],4243:[function(require,module,exports){
+},{"bn.js":4244,"buffer":4239,"elliptic":4261}],4244:[function(require,module,exports){
 arguments[4][3837][0].apply(exports,arguments)
-},{"buffer":4194,"dup":3837}],4244:[function(require,module,exports){
+},{"buffer":4194,"dup":3837}],4245:[function(require,module,exports){
 arguments[4][3815][0].apply(exports,arguments)
-},{"cipher-base":4240,"dup":3815,"inherits":4309,"md5.js":4312,"ripemd160":4354,"sha.js":4358}],4245:[function(require,module,exports){
+},{"cipher-base":4241,"dup":3815,"inherits":4311,"md5.js":4314,"ripemd160":4360,"sha.js":4364}],4246:[function(require,module,exports){
 arguments[4][3816][0].apply(exports,arguments)
-},{"dup":3816,"md5.js":4312}],4246:[function(require,module,exports){
+},{"dup":3816,"md5.js":4314}],4247:[function(require,module,exports){
 'use strict'
 var inherits = require('inherits')
 var Legacy = require('./legacy')
@@ -148867,7 +148966,7 @@ module.exports = function createHmac (alg, key) {
   return new Hmac(alg, key)
 }
 
-},{"./legacy":4247,"cipher-base":4240,"create-hash/md5":4245,"inherits":4309,"ripemd160":4354,"safe-buffer":4355,"sha.js":4358}],4247:[function(require,module,exports){
+},{"./legacy":4248,"cipher-base":4241,"create-hash/md5":4246,"inherits":4311,"ripemd160":4360,"safe-buffer":4361,"sha.js":4364}],4248:[function(require,module,exports){
 'use strict'
 var inherits = require('inherits')
 var Buffer = require('safe-buffer').Buffer
@@ -148915,7 +149014,7 @@ Hmac.prototype._final = function () {
 }
 module.exports = Hmac
 
-},{"cipher-base":4240,"inherits":4309,"safe-buffer":4355}],4248:[function(require,module,exports){
+},{"cipher-base":4241,"inherits":4311,"safe-buffer":4361}],4249:[function(require,module,exports){
 'use strict'
 
 exports.randomBytes = exports.rng = exports.pseudoRandomBytes = exports.prng = require('randombytes')
@@ -149014,7 +149113,7 @@ exports.constants = {
   'POINT_CONVERSION_HYBRID': 6
 }
 
-},{"browserify-cipher":4212,"browserify-sign":4220,"browserify-sign/algos":4217,"create-ecdh":4242,"create-hash":4244,"create-hmac":4246,"diffie-hellman":4255,"pbkdf2":4322,"public-encrypt":4330,"randombytes":4337,"randomfill":4338}],4249:[function(require,module,exports){
+},{"browserify-cipher":4212,"browserify-sign":4220,"browserify-sign/algos":4217,"create-ecdh":4243,"create-hash":4245,"create-hmac":4247,"diffie-hellman":4256,"pbkdf2":4324,"public-encrypt":4332,"randombytes":4343,"randomfill":4344}],4250:[function(require,module,exports){
 'use strict';
 
 exports.utils = require('./des/utils');
@@ -149023,7 +149122,7 @@ exports.DES = require('./des/des');
 exports.CBC = require('./des/cbc');
 exports.EDE = require('./des/ede');
 
-},{"./des/cbc":4250,"./des/cipher":4251,"./des/des":4252,"./des/ede":4253,"./des/utils":4254}],4250:[function(require,module,exports){
+},{"./des/cbc":4251,"./des/cipher":4252,"./des/des":4253,"./des/ede":4254,"./des/utils":4255}],4251:[function(require,module,exports){
 'use strict';
 
 var assert = require('minimalistic-assert');
@@ -149090,7 +149189,7 @@ proto._update = function _update(inp, inOff, out, outOff) {
   }
 };
 
-},{"inherits":4309,"minimalistic-assert":4315}],4251:[function(require,module,exports){
+},{"inherits":4311,"minimalistic-assert":4317}],4252:[function(require,module,exports){
 'use strict';
 
 var assert = require('minimalistic-assert');
@@ -149233,7 +149332,7 @@ Cipher.prototype._finalDecrypt = function _finalDecrypt() {
   return this._unpad(out);
 };
 
-},{"minimalistic-assert":4315}],4252:[function(require,module,exports){
+},{"minimalistic-assert":4317}],4253:[function(require,module,exports){
 'use strict';
 
 var assert = require('minimalistic-assert');
@@ -149377,7 +149476,7 @@ DES.prototype._decrypt = function _decrypt(state, lStart, rStart, out, off) {
   utils.rip(l, r, out, off);
 };
 
-},{"./cipher":4251,"./utils":4254,"inherits":4309,"minimalistic-assert":4315}],4253:[function(require,module,exports){
+},{"./cipher":4252,"./utils":4255,"inherits":4311,"minimalistic-assert":4317}],4254:[function(require,module,exports){
 'use strict';
 
 var assert = require('minimalistic-assert');
@@ -149433,7 +149532,7 @@ EDE.prototype._update = function _update(inp, inOff, out, outOff) {
 EDE.prototype._pad = DES.prototype._pad;
 EDE.prototype._unpad = DES.prototype._unpad;
 
-},{"./cipher":4251,"./des":4252,"inherits":4309,"minimalistic-assert":4315}],4254:[function(require,module,exports){
+},{"./cipher":4252,"./des":4253,"inherits":4311,"minimalistic-assert":4317}],4255:[function(require,module,exports){
 'use strict';
 
 exports.readUInt32BE = function readUInt32BE(bytes, off) {
@@ -149691,7 +149790,7 @@ exports.padSplit = function padSplit(num, size, group) {
   return out.join(' ');
 };
 
-},{}],4255:[function(require,module,exports){
+},{}],4256:[function(require,module,exports){
 (function (Buffer){
 var generatePrime = require('./lib/generatePrime')
 var primes = require('./lib/primes.json')
@@ -149737,7 +149836,7 @@ exports.DiffieHellmanGroup = exports.createDiffieHellmanGroup = exports.getDiffi
 exports.createDiffieHellman = exports.DiffieHellman = createDiffieHellman
 
 }).call(this,require("buffer").Buffer)
-},{"./lib/dh":4256,"./lib/generatePrime":4257,"./lib/primes.json":4258,"buffer":4239}],4256:[function(require,module,exports){
+},{"./lib/dh":4257,"./lib/generatePrime":4258,"./lib/primes.json":4259,"buffer":4239}],4257:[function(require,module,exports){
 (function (Buffer){
 var BN = require('bn.js');
 var MillerRabin = require('miller-rabin');
@@ -149905,7 +150004,7 @@ function formatReturnValue(bn, enc) {
 }
 
 }).call(this,require("buffer").Buffer)
-},{"./generatePrime":4257,"bn.js":4259,"buffer":4239,"miller-rabin":4313,"randombytes":4337}],4257:[function(require,module,exports){
+},{"./generatePrime":4258,"bn.js":4260,"buffer":4239,"miller-rabin":4315,"randombytes":4343}],4258:[function(require,module,exports){
 var randomBytes = require('randombytes');
 module.exports = findPrime;
 findPrime.simpleSieve = simpleSieve;
@@ -150012,7 +150111,7 @@ function findPrime(bits, gen) {
 
 }
 
-},{"bn.js":4259,"miller-rabin":4313,"randombytes":4337}],4258:[function(require,module,exports){
+},{"bn.js":4260,"miller-rabin":4315,"randombytes":4343}],4259:[function(require,module,exports){
 module.exports={
     "modp1": {
         "gen": "02",
@@ -150047,41 +150146,41 @@ module.exports={
         "prime": "ffffffffffffffffc90fdaa22168c234c4c6628b80dc1cd129024e088a67cc74020bbea63b139b22514a08798e3404ddef9519b3cd3a431b302b0a6df25f14374fe1356d6d51c245e485b576625e7ec6f44c42e9a637ed6b0bff5cb6f406b7edee386bfb5a899fa5ae9f24117c4b1fe649286651ece45b3dc2007cb8a163bf0598da48361c55d39a69163fa8fd24cf5f83655d23dca3ad961c62f356208552bb9ed529077096966d670c354e4abc9804f1746c08ca18217c32905e462e36ce3be39e772c180e86039b2783a2ec07a28fb5c55df06f4c52c9de2bcbf6955817183995497cea956ae515d2261898fa051015728e5a8aaac42dad33170d04507a33a85521abdf1cba64ecfb850458dbef0a8aea71575d060c7db3970f85a6e1e4c7abf5ae8cdb0933d71e8c94e04a25619dcee3d2261ad2ee6bf12ffa06d98a0864d87602733ec86a64521f2b18177b200cbbe117577a615d6c770988c0bad946e208e24fa074e5ab3143db5bfce0fd108e4b82d120a92108011a723c12a787e6d788719a10bdba5b2699c327186af4e23c1a946834b6150bda2583e9ca2ad44ce8dbbbc2db04de8ef92e8efc141fbecaa6287c59474e6bc05d99b2964fa090c3a2233ba186515be7ed1f612970cee2d7afb81bdd762170481cd0069127d5b05aa993b4ea988d8fddc186ffb7dc90a6c08f4df435c93402849236c3fab4d27c7026c1d4dcb2602646dec9751e763dba37bdf8ff9406ad9e530ee5db382f413001aeb06a53ed9027d831179727b0865a8918da3edbebcf9b14ed44ce6cbaced4bb1bdb7f1447e6cc254b332051512bd7af426fb8f401378cd2bf5983ca01c64b92ecf032ea15d1721d03f482d7ce6e74fef6d55e702f46980c82b5a84031900b1c9e59e7c97fbec7e8f323a97a7e36cc88be0f1d45b7ff585ac54bd407b22b4154aacc8f6d7ebf48e1d814cc5ed20f8037e0a79715eef29be32806a1d58bb7c5da76f550aa3d8a1fbff0eb19ccb1a313d55cda56c9ec2ef29632387fe8d76e3c0468043e8f663f4860ee12bf2d5b0b7474d6e694f91e6dbe115974a3926f12fee5e438777cb6a932df8cd8bec4d073b931ba3bc832b68d9dd300741fa7bf8afc47ed2576f6936ba424663aab639c5ae4f5683423b4742bf1c978238f16cbe39d652de3fdb8befc848ad922222e04a4037c0713eb57a81a23f0c73473fc646cea306b4bcbc8862f8385ddfa9d4b7fa2c087e879683303ed5bdd3a062b3cf5b3a278a66d2a13f83f44f82ddf310ee074ab6a364597e899a0255dc164f31cc50846851df9ab48195ded7ea1b1d510bd7ee74d73faf36bc31ecfa268359046f4eb879f924009438b481c6cd7889a002ed5ee382bc9190da6fc026e479558e4475677e9aa9e3050e2765694dfc81f56e880b96e7160c980dd98edd3dfffffffffffffffff"
     }
 }
-},{}],4259:[function(require,module,exports){
+},{}],4260:[function(require,module,exports){
 arguments[4][3837][0].apply(exports,arguments)
-},{"buffer":4194,"dup":3837}],4260:[function(require,module,exports){
+},{"buffer":4194,"dup":3837}],4261:[function(require,module,exports){
 arguments[4][3822][0].apply(exports,arguments)
-},{"../package.json":4276,"./elliptic/curve":4263,"./elliptic/curves":4266,"./elliptic/ec":4267,"./elliptic/eddsa":4270,"./elliptic/utils":4274,"brorand":4193,"dup":3822}],4261:[function(require,module,exports){
+},{"../package.json":4277,"./elliptic/curve":4264,"./elliptic/curves":4267,"./elliptic/ec":4268,"./elliptic/eddsa":4271,"./elliptic/utils":4275,"brorand":4193,"dup":3822}],4262:[function(require,module,exports){
 arguments[4][3823][0].apply(exports,arguments)
-},{"../utils":4274,"bn.js":4275,"dup":3823}],4262:[function(require,module,exports){
+},{"../utils":4275,"bn.js":4276,"dup":3823}],4263:[function(require,module,exports){
 arguments[4][3824][0].apply(exports,arguments)
-},{"../utils":4274,"./base":4261,"bn.js":4275,"dup":3824,"inherits":4309}],4263:[function(require,module,exports){
+},{"../utils":4275,"./base":4262,"bn.js":4276,"dup":3824,"inherits":4311}],4264:[function(require,module,exports){
 arguments[4][3825][0].apply(exports,arguments)
-},{"./base":4261,"./edwards":4262,"./mont":4264,"./short":4265,"dup":3825}],4264:[function(require,module,exports){
+},{"./base":4262,"./edwards":4263,"./mont":4265,"./short":4266,"dup":3825}],4265:[function(require,module,exports){
 arguments[4][3826][0].apply(exports,arguments)
-},{"../utils":4274,"./base":4261,"bn.js":4275,"dup":3826,"inherits":4309}],4265:[function(require,module,exports){
+},{"../utils":4275,"./base":4262,"bn.js":4276,"dup":3826,"inherits":4311}],4266:[function(require,module,exports){
 arguments[4][3827][0].apply(exports,arguments)
-},{"../utils":4274,"./base":4261,"bn.js":4275,"dup":3827,"inherits":4309}],4266:[function(require,module,exports){
+},{"../utils":4275,"./base":4262,"bn.js":4276,"dup":3827,"inherits":4311}],4267:[function(require,module,exports){
 arguments[4][3828][0].apply(exports,arguments)
-},{"./curve":4263,"./precomputed/secp256k1":4273,"./utils":4274,"dup":3828,"hash.js":4295}],4267:[function(require,module,exports){
+},{"./curve":4264,"./precomputed/secp256k1":4274,"./utils":4275,"dup":3828,"hash.js":4296}],4268:[function(require,module,exports){
 arguments[4][3829][0].apply(exports,arguments)
-},{"../curves":4266,"../utils":4274,"./key":4268,"./signature":4269,"bn.js":4275,"brorand":4193,"dup":3829,"hmac-drbg":4307}],4268:[function(require,module,exports){
+},{"../curves":4267,"../utils":4275,"./key":4269,"./signature":4270,"bn.js":4276,"brorand":4193,"dup":3829,"hmac-drbg":4308}],4269:[function(require,module,exports){
 arguments[4][3830][0].apply(exports,arguments)
-},{"../utils":4274,"bn.js":4275,"dup":3830}],4269:[function(require,module,exports){
+},{"../utils":4275,"bn.js":4276,"dup":3830}],4270:[function(require,module,exports){
 arguments[4][3831][0].apply(exports,arguments)
-},{"../utils":4274,"bn.js":4275,"dup":3831}],4270:[function(require,module,exports){
+},{"../utils":4275,"bn.js":4276,"dup":3831}],4271:[function(require,module,exports){
 arguments[4][3832][0].apply(exports,arguments)
-},{"../curves":4266,"../utils":4274,"./key":4271,"./signature":4272,"dup":3832,"hash.js":4295}],4271:[function(require,module,exports){
+},{"../curves":4267,"../utils":4275,"./key":4272,"./signature":4273,"dup":3832,"hash.js":4296}],4272:[function(require,module,exports){
 arguments[4][3833][0].apply(exports,arguments)
-},{"../utils":4274,"dup":3833}],4272:[function(require,module,exports){
+},{"../utils":4275,"dup":3833}],4273:[function(require,module,exports){
 arguments[4][3834][0].apply(exports,arguments)
-},{"../utils":4274,"bn.js":4275,"dup":3834}],4273:[function(require,module,exports){
+},{"../utils":4275,"bn.js":4276,"dup":3834}],4274:[function(require,module,exports){
 arguments[4][3835][0].apply(exports,arguments)
-},{"dup":3835}],4274:[function(require,module,exports){
+},{"dup":3835}],4275:[function(require,module,exports){
 arguments[4][3836][0].apply(exports,arguments)
-},{"bn.js":4275,"dup":3836,"minimalistic-assert":4315,"minimalistic-crypto-utils":4316}],4275:[function(require,module,exports){
+},{"bn.js":4276,"dup":3836,"minimalistic-assert":4317,"minimalistic-crypto-utils":4318}],4276:[function(require,module,exports){
 arguments[4][3837][0].apply(exports,arguments)
-},{"buffer":4194,"dup":3837}],4276:[function(require,module,exports){
+},{"buffer":4194,"dup":3837}],4277:[function(require,module,exports){
 module.exports={
   "_from": "elliptic@^6.5.2",
   "_id": "elliptic@6.5.3",
@@ -150170,7 +150269,7 @@ module.exports={
   "version": "6.5.3"
 }
 
-},{}],4277:[function(require,module,exports){
+},{}],4278:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -150695,7 +150794,7 @@ function functionBindPolyfill(context) {
   };
 }
 
-},{}],4278:[function(require,module,exports){
+},{}],4279:[function(require,module,exports){
 var Buffer = require('safe-buffer').Buffer
 var MD5 = require('md5.js')
 
@@ -150742,7 +150841,7 @@ function EVP_BytesToKey (password, salt, keyBits, ivLen) {
 
 module.exports = EVP_BytesToKey
 
-},{"md5.js":4312,"safe-buffer":4355}],4279:[function(require,module,exports){
+},{"md5.js":4314,"safe-buffer":4361}],4280:[function(require,module,exports){
 'use strict'
 var Buffer = require('safe-buffer').Buffer
 var Transform = require('readable-stream').Transform
@@ -150839,63 +150938,96 @@ HashBase.prototype._digest = function () {
 
 module.exports = HashBase
 
-},{"inherits":4309,"readable-stream":4294,"safe-buffer":4355}],4280:[function(require,module,exports){
+},{"inherits":4311,"readable-stream":4295,"safe-buffer":4361}],4281:[function(require,module,exports){
 arguments[4][4223][0].apply(exports,arguments)
-},{"dup":4223}],4281:[function(require,module,exports){
+},{"dup":4223}],4282:[function(require,module,exports){
 arguments[4][4224][0].apply(exports,arguments)
-},{"./_stream_readable":4283,"./_stream_writable":4285,"_process":4329,"dup":4224,"inherits":4309}],4282:[function(require,module,exports){
+},{"./_stream_readable":4284,"./_stream_writable":4286,"_process":4331,"dup":4224,"inherits":4311}],4283:[function(require,module,exports){
 arguments[4][4225][0].apply(exports,arguments)
-},{"./_stream_transform":4284,"dup":4225,"inherits":4309}],4283:[function(require,module,exports){
+},{"./_stream_transform":4285,"dup":4225,"inherits":4311}],4284:[function(require,module,exports){
 arguments[4][4226][0].apply(exports,arguments)
-},{"../errors":4280,"./_stream_duplex":4281,"./internal/streams/async_iterator":4286,"./internal/streams/buffer_list":4287,"./internal/streams/destroy":4288,"./internal/streams/from":4290,"./internal/streams/state":4292,"./internal/streams/stream":4293,"_process":4329,"buffer":4239,"dup":4226,"events":4277,"inherits":4309,"string_decoder/":4366,"util":4194}],4284:[function(require,module,exports){
+},{"../errors":4281,"./_stream_duplex":4282,"./internal/streams/async_iterator":4287,"./internal/streams/buffer_list":4288,"./internal/streams/destroy":4289,"./internal/streams/from":4291,"./internal/streams/state":4293,"./internal/streams/stream":4294,"_process":4331,"buffer":4239,"dup":4226,"events":4278,"inherits":4311,"string_decoder/":4391,"util":4194}],4285:[function(require,module,exports){
 arguments[4][4227][0].apply(exports,arguments)
-},{"../errors":4280,"./_stream_duplex":4281,"dup":4227,"inherits":4309}],4285:[function(require,module,exports){
+},{"../errors":4281,"./_stream_duplex":4282,"dup":4227,"inherits":4311}],4286:[function(require,module,exports){
 arguments[4][4228][0].apply(exports,arguments)
-},{"../errors":4280,"./_stream_duplex":4281,"./internal/streams/destroy":4288,"./internal/streams/state":4292,"./internal/streams/stream":4293,"_process":4329,"buffer":4239,"dup":4228,"inherits":4309,"util-deprecate":4368}],4286:[function(require,module,exports){
+},{"../errors":4281,"./_stream_duplex":4282,"./internal/streams/destroy":4289,"./internal/streams/state":4293,"./internal/streams/stream":4294,"_process":4331,"buffer":4239,"dup":4228,"inherits":4311,"util-deprecate":4395}],4287:[function(require,module,exports){
 arguments[4][4229][0].apply(exports,arguments)
-},{"./end-of-stream":4289,"_process":4329,"dup":4229}],4287:[function(require,module,exports){
+},{"./end-of-stream":4290,"_process":4331,"dup":4229}],4288:[function(require,module,exports){
 arguments[4][4230][0].apply(exports,arguments)
-},{"buffer":4239,"dup":4230,"util":4194}],4288:[function(require,module,exports){
+},{"buffer":4239,"dup":4230,"util":4194}],4289:[function(require,module,exports){
 arguments[4][4231][0].apply(exports,arguments)
-},{"_process":4329,"dup":4231}],4289:[function(require,module,exports){
+},{"_process":4331,"dup":4231}],4290:[function(require,module,exports){
 arguments[4][4232][0].apply(exports,arguments)
-},{"../../../errors":4280,"dup":4232}],4290:[function(require,module,exports){
+},{"../../../errors":4281,"dup":4232}],4291:[function(require,module,exports){
 arguments[4][4233][0].apply(exports,arguments)
-},{"dup":4233}],4291:[function(require,module,exports){
+},{"dup":4233}],4292:[function(require,module,exports){
 arguments[4][4234][0].apply(exports,arguments)
-},{"../../../errors":4280,"./end-of-stream":4289,"dup":4234}],4292:[function(require,module,exports){
+},{"../../../errors":4281,"./end-of-stream":4290,"dup":4234}],4293:[function(require,module,exports){
 arguments[4][4235][0].apply(exports,arguments)
-},{"../../../errors":4280,"dup":4235}],4293:[function(require,module,exports){
+},{"../../../errors":4281,"dup":4235}],4294:[function(require,module,exports){
 arguments[4][4236][0].apply(exports,arguments)
-},{"dup":4236,"events":4277}],4294:[function(require,module,exports){
+},{"dup":4236,"events":4278}],4295:[function(require,module,exports){
 arguments[4][4237][0].apply(exports,arguments)
-},{"./lib/_stream_duplex.js":4281,"./lib/_stream_passthrough.js":4282,"./lib/_stream_readable.js":4283,"./lib/_stream_transform.js":4284,"./lib/_stream_writable.js":4285,"./lib/internal/streams/end-of-stream.js":4289,"./lib/internal/streams/pipeline.js":4291,"dup":4237}],4295:[function(require,module,exports){
+},{"./lib/_stream_duplex.js":4282,"./lib/_stream_passthrough.js":4283,"./lib/_stream_readable.js":4284,"./lib/_stream_transform.js":4285,"./lib/_stream_writable.js":4286,"./lib/internal/streams/end-of-stream.js":4290,"./lib/internal/streams/pipeline.js":4292,"dup":4237}],4296:[function(require,module,exports){
 arguments[4][3897][0].apply(exports,arguments)
-},{"./hash/common":4296,"./hash/hmac":4297,"./hash/ripemd":4298,"./hash/sha":4299,"./hash/utils":4306,"dup":3897}],4296:[function(require,module,exports){
+},{"./hash/common":4297,"./hash/hmac":4298,"./hash/ripemd":4299,"./hash/sha":4300,"./hash/utils":4307,"dup":3897}],4297:[function(require,module,exports){
 arguments[4][3898][0].apply(exports,arguments)
-},{"./utils":4306,"dup":3898,"minimalistic-assert":4315}],4297:[function(require,module,exports){
+},{"./utils":4307,"dup":3898,"minimalistic-assert":4317}],4298:[function(require,module,exports){
 arguments[4][3899][0].apply(exports,arguments)
-},{"./utils":4306,"dup":3899,"minimalistic-assert":4315}],4298:[function(require,module,exports){
+},{"./utils":4307,"dup":3899,"minimalistic-assert":4317}],4299:[function(require,module,exports){
 arguments[4][3900][0].apply(exports,arguments)
-},{"./common":4296,"./utils":4306,"dup":3900}],4299:[function(require,module,exports){
+},{"./common":4297,"./utils":4307,"dup":3900}],4300:[function(require,module,exports){
 arguments[4][3901][0].apply(exports,arguments)
-},{"./sha/1":4300,"./sha/224":4301,"./sha/256":4302,"./sha/384":4303,"./sha/512":4304,"dup":3901}],4300:[function(require,module,exports){
+},{"./sha/1":4301,"./sha/224":4302,"./sha/256":4303,"./sha/384":4304,"./sha/512":4305,"dup":3901}],4301:[function(require,module,exports){
 arguments[4][3902][0].apply(exports,arguments)
-},{"../common":4296,"../utils":4306,"./common":4305,"dup":3902}],4301:[function(require,module,exports){
+},{"../common":4297,"../utils":4307,"./common":4306,"dup":3902}],4302:[function(require,module,exports){
 arguments[4][3903][0].apply(exports,arguments)
-},{"../utils":4306,"./256":4302,"dup":3903}],4302:[function(require,module,exports){
+},{"../utils":4307,"./256":4303,"dup":3903}],4303:[function(require,module,exports){
 arguments[4][3904][0].apply(exports,arguments)
-},{"../common":4296,"../utils":4306,"./common":4305,"dup":3904,"minimalistic-assert":4315}],4303:[function(require,module,exports){
+},{"../common":4297,"../utils":4307,"./common":4306,"dup":3904,"minimalistic-assert":4317}],4304:[function(require,module,exports){
 arguments[4][3905][0].apply(exports,arguments)
-},{"../utils":4306,"./512":4304,"dup":3905}],4304:[function(require,module,exports){
+},{"../utils":4307,"./512":4305,"dup":3905}],4305:[function(require,module,exports){
 arguments[4][3906][0].apply(exports,arguments)
-},{"../common":4296,"../utils":4306,"dup":3906,"minimalistic-assert":4315}],4305:[function(require,module,exports){
+},{"../common":4297,"../utils":4307,"dup":3906,"minimalistic-assert":4317}],4306:[function(require,module,exports){
 arguments[4][3907][0].apply(exports,arguments)
-},{"../utils":4306,"dup":3907}],4306:[function(require,module,exports){
+},{"../utils":4307,"dup":3907}],4307:[function(require,module,exports){
 arguments[4][3908][0].apply(exports,arguments)
-},{"dup":3908,"inherits":4309,"minimalistic-assert":4315}],4307:[function(require,module,exports){
+},{"dup":3908,"inherits":4311,"minimalistic-assert":4317}],4308:[function(require,module,exports){
 arguments[4][3909][0].apply(exports,arguments)
-},{"dup":3909,"hash.js":4295,"minimalistic-assert":4315,"minimalistic-crypto-utils":4316}],4308:[function(require,module,exports){
+},{"dup":3909,"hash.js":4296,"minimalistic-assert":4317,"minimalistic-crypto-utils":4318}],4309:[function(require,module,exports){
+var http = require('http')
+var url = require('url')
+
+var https = module.exports
+
+for (var key in http) {
+  if (http.hasOwnProperty(key)) https[key] = http[key]
+}
+
+https.request = function (params, cb) {
+  params = validateParams(params)
+  return http.request.call(this, params, cb)
+}
+
+https.get = function (params, cb) {
+  params = validateParams(params)
+  return http.get.call(this, params, cb)
+}
+
+function validateParams (params) {
+  if (typeof params === 'string') {
+    params = url.parse(params)
+  }
+  if (!params.protocol) {
+    params.protocol = 'https:'
+  }
+  if (params.protocol !== 'https:') {
+    throw new Error('Protocol "' + params.protocol + '" not supported. Expected "https:"')
+  }
+  return params
+}
+
+},{"http":4372,"url":4393}],4310:[function(require,module,exports){
 exports.read = function (buffer, offset, isLE, mLen, nBytes) {
   var e, m
   var eLen = (nBytes * 8) - mLen - 1
@@ -150981,7 +151113,7 @@ exports.write = function (buffer, value, offset, isLE, mLen, nBytes) {
   buffer[offset + i - d] |= s * 128
 }
 
-},{}],4309:[function(require,module,exports){
+},{}],4311:[function(require,module,exports){
 if (typeof Object.create === 'function') {
   // implementation from standard node.js 'util' module
   module.exports = function inherits(ctor, superCtor) {
@@ -151010,7 +151142,7 @@ if (typeof Object.create === 'function') {
   }
 }
 
-},{}],4310:[function(require,module,exports){
+},{}],4312:[function(require,module,exports){
 /*!
  * Determine if an object is a Buffer
  *
@@ -151033,16 +151165,16 @@ function isSlowBuffer (obj) {
   return typeof obj.readFloatLE === 'function' && typeof obj.slice === 'function' && isBuffer(obj.slice(0, 0))
 }
 
-},{}],4311:[function(require,module,exports){
+},{}],4313:[function(require,module,exports){
 var toString = {}.toString;
 
 module.exports = Array.isArray || function (arr) {
   return toString.call(arr) == '[object Array]';
 };
 
-},{}],4312:[function(require,module,exports){
+},{}],4314:[function(require,module,exports){
 arguments[4][3916][0].apply(exports,arguments)
-},{"dup":3916,"hash-base":4279,"inherits":4309,"safe-buffer":4355}],4313:[function(require,module,exports){
+},{"dup":3916,"hash-base":4280,"inherits":4311,"safe-buffer":4361}],4315:[function(require,module,exports){
 var bn = require('bn.js');
 var brorand = require('brorand');
 
@@ -151159,13 +151291,13 @@ MillerRabin.prototype.getDivisor = function getDivisor(n, k) {
   return false;
 };
 
-},{"bn.js":4314,"brorand":4193}],4314:[function(require,module,exports){
+},{"bn.js":4316,"brorand":4193}],4316:[function(require,module,exports){
 arguments[4][3837][0].apply(exports,arguments)
-},{"buffer":4194,"dup":3837}],4315:[function(require,module,exports){
+},{"buffer":4194,"dup":3837}],4317:[function(require,module,exports){
 arguments[4][3935][0].apply(exports,arguments)
-},{"dup":3935}],4316:[function(require,module,exports){
+},{"dup":3935}],4318:[function(require,module,exports){
 arguments[4][3936][0].apply(exports,arguments)
-},{"dup":3936}],4317:[function(require,module,exports){
+},{"dup":3936}],4319:[function(require,module,exports){
 module.exports={"2.16.840.1.101.3.4.1.1": "aes-128-ecb",
 "2.16.840.1.101.3.4.1.2": "aes-128-cbc",
 "2.16.840.1.101.3.4.1.3": "aes-128-ofb",
@@ -151179,7 +151311,7 @@ module.exports={"2.16.840.1.101.3.4.1.1": "aes-128-ecb",
 "2.16.840.1.101.3.4.1.43": "aes-256-ofb",
 "2.16.840.1.101.3.4.1.44": "aes-256-cfb"
 }
-},{}],4318:[function(require,module,exports){
+},{}],4320:[function(require,module,exports){
 // from https://github.com/indutny/self-signed/blob/gh-pages/lib/asn1.js
 // Fedor, you are amazing.
 'use strict'
@@ -151303,7 +151435,7 @@ exports.signature = asn1.define('signature', function () {
   )
 })
 
-},{"./certificate":4319,"asn1.js":4176}],4319:[function(require,module,exports){
+},{"./certificate":4321,"asn1.js":4176}],4321:[function(require,module,exports){
 // from https://github.com/Rantanen/node-dtls/blob/25a7dc861bda38cfeac93a723500eea4f0ac2e86/Certificate.js
 // thanks to @Rantanen
 
@@ -151394,7 +151526,7 @@ var X509Certificate = asn.define('X509Certificate', function () {
 
 module.exports = X509Certificate
 
-},{"asn1.js":4176}],4320:[function(require,module,exports){
+},{"asn1.js":4176}],4322:[function(require,module,exports){
 // adapted from https://github.com/apatil/pemstrip
 var findProc = /Proc-Type: 4,ENCRYPTED[\n\r]+DEK-Info: AES-((?:128)|(?:192)|(?:256))-CBC,([0-9A-H]+)[\n\r]+([0-9A-z\n\r+/=]+)[\n\r]+/m
 var startRegex = /^-----BEGIN ((?:.*? KEY)|CERTIFICATE)-----/m
@@ -151427,7 +151559,7 @@ module.exports = function (okey, password) {
   }
 }
 
-},{"browserify-aes":4197,"evp_bytestokey":4278,"safe-buffer":4355}],4321:[function(require,module,exports){
+},{"browserify-aes":4197,"evp_bytestokey":4279,"safe-buffer":4361}],4323:[function(require,module,exports){
 var asn1 = require('./asn1')
 var aesid = require('./aesid.json')
 var fixProc = require('./fixProc')
@@ -151536,19 +151668,19 @@ function decrypt (data, password) {
   return Buffer.concat(out)
 }
 
-},{"./aesid.json":4317,"./asn1":4318,"./fixProc":4320,"browserify-aes":4197,"pbkdf2":4322,"safe-buffer":4355}],4322:[function(require,module,exports){
+},{"./aesid.json":4319,"./asn1":4320,"./fixProc":4322,"browserify-aes":4197,"pbkdf2":4324,"safe-buffer":4361}],4324:[function(require,module,exports){
 arguments[4][3938][0].apply(exports,arguments)
-},{"./lib/async":4323,"./lib/sync":4326,"dup":3938}],4323:[function(require,module,exports){
+},{"./lib/async":4325,"./lib/sync":4328,"dup":3938}],4325:[function(require,module,exports){
 arguments[4][3939][0].apply(exports,arguments)
-},{"./default-encoding":4324,"./precondition":4325,"./sync":4326,"./to-buffer":4327,"_process":4329,"dup":3939,"safe-buffer":4355}],4324:[function(require,module,exports){
+},{"./default-encoding":4326,"./precondition":4327,"./sync":4328,"./to-buffer":4329,"_process":4331,"dup":3939,"safe-buffer":4361}],4326:[function(require,module,exports){
 arguments[4][3940][0].apply(exports,arguments)
-},{"_process":4329,"dup":3940}],4325:[function(require,module,exports){
+},{"_process":4331,"dup":3940}],4327:[function(require,module,exports){
 arguments[4][3941][0].apply(exports,arguments)
-},{"dup":3941}],4326:[function(require,module,exports){
+},{"dup":3941}],4328:[function(require,module,exports){
 arguments[4][3942][0].apply(exports,arguments)
-},{"./default-encoding":4324,"./precondition":4325,"./to-buffer":4327,"create-hash/md5":4245,"dup":3942,"ripemd160":4354,"safe-buffer":4355,"sha.js":4358}],4327:[function(require,module,exports){
+},{"./default-encoding":4326,"./precondition":4327,"./to-buffer":4329,"create-hash/md5":4246,"dup":3942,"ripemd160":4360,"safe-buffer":4361,"sha.js":4364}],4329:[function(require,module,exports){
 arguments[4][3943][0].apply(exports,arguments)
-},{"dup":3943,"safe-buffer":4355}],4328:[function(require,module,exports){
+},{"dup":3943,"safe-buffer":4361}],4330:[function(require,module,exports){
 (function (process){
 'use strict';
 
@@ -151597,7 +151729,7 @@ function nextTick(fn, arg1, arg2, arg3) {
 
 
 }).call(this,require('_process'))
-},{"_process":4329}],4329:[function(require,module,exports){
+},{"_process":4331}],4331:[function(require,module,exports){
 // shim for using process in browser
 var process = module.exports = {};
 
@@ -151783,7 +151915,7 @@ process.chdir = function (dir) {
 };
 process.umask = function() { return 0; };
 
-},{}],4330:[function(require,module,exports){
+},{}],4332:[function(require,module,exports){
 exports.publicEncrypt = require('./publicEncrypt')
 exports.privateDecrypt = require('./privateDecrypt')
 
@@ -151795,7 +151927,7 @@ exports.publicDecrypt = function publicDecrypt (key, buf) {
   return exports.privateDecrypt(key, buf, true)
 }
 
-},{"./privateDecrypt":4333,"./publicEncrypt":4334}],4331:[function(require,module,exports){
+},{"./privateDecrypt":4335,"./publicEncrypt":4336}],4333:[function(require,module,exports){
 var createHash = require('create-hash')
 var Buffer = require('safe-buffer').Buffer
 
@@ -151816,9 +151948,9 @@ function i2ops (c) {
   return out
 }
 
-},{"create-hash":4244,"safe-buffer":4355}],4332:[function(require,module,exports){
+},{"create-hash":4245,"safe-buffer":4361}],4334:[function(require,module,exports){
 arguments[4][3837][0].apply(exports,arguments)
-},{"buffer":4194,"dup":3837}],4333:[function(require,module,exports){
+},{"buffer":4194,"dup":3837}],4335:[function(require,module,exports){
 var parseKeys = require('parse-asn1')
 var mgf = require('./mgf')
 var xor = require('./xor')
@@ -151925,7 +152057,7 @@ function compare (a, b) {
   return dif
 }
 
-},{"./mgf":4331,"./withPublic":4335,"./xor":4336,"bn.js":4332,"browserify-rsa":4215,"create-hash":4244,"parse-asn1":4321,"safe-buffer":4355}],4334:[function(require,module,exports){
+},{"./mgf":4333,"./withPublic":4337,"./xor":4338,"bn.js":4334,"browserify-rsa":4215,"create-hash":4245,"parse-asn1":4323,"safe-buffer":4361}],4336:[function(require,module,exports){
 var parseKeys = require('parse-asn1')
 var randomBytes = require('randombytes')
 var createHash = require('create-hash')
@@ -152015,7 +152147,7 @@ function nonZero (len) {
   return out
 }
 
-},{"./mgf":4331,"./withPublic":4335,"./xor":4336,"bn.js":4332,"browserify-rsa":4215,"create-hash":4244,"parse-asn1":4321,"randombytes":4337,"safe-buffer":4355}],4335:[function(require,module,exports){
+},{"./mgf":4333,"./withPublic":4337,"./xor":4338,"bn.js":4334,"browserify-rsa":4215,"create-hash":4245,"parse-asn1":4323,"randombytes":4343,"safe-buffer":4361}],4337:[function(require,module,exports){
 var BN = require('bn.js')
 var Buffer = require('safe-buffer').Buffer
 
@@ -152029,7 +152161,7 @@ function withPublic (paddedMsg, key) {
 
 module.exports = withPublic
 
-},{"bn.js":4332,"safe-buffer":4355}],4336:[function(require,module,exports){
+},{"bn.js":4334,"safe-buffer":4361}],4338:[function(require,module,exports){
 module.exports = function xor (a, b) {
   var len = a.length
   var i = -1
@@ -152039,9 +152171,725 @@ module.exports = function xor (a, b) {
   return a
 }
 
-},{}],4337:[function(require,module,exports){
+},{}],4339:[function(require,module,exports){
+(function (global){
+/*! https://mths.be/punycode v1.4.1 by @mathias */
+;(function(root) {
+
+	/** Detect free variables */
+	var freeExports = typeof exports == 'object' && exports &&
+		!exports.nodeType && exports;
+	var freeModule = typeof module == 'object' && module &&
+		!module.nodeType && module;
+	var freeGlobal = typeof global == 'object' && global;
+	if (
+		freeGlobal.global === freeGlobal ||
+		freeGlobal.window === freeGlobal ||
+		freeGlobal.self === freeGlobal
+	) {
+		root = freeGlobal;
+	}
+
+	/**
+	 * The `punycode` object.
+	 * @name punycode
+	 * @type Object
+	 */
+	var punycode,
+
+	/** Highest positive signed 32-bit float value */
+	maxInt = 2147483647, // aka. 0x7FFFFFFF or 2^31-1
+
+	/** Bootstring parameters */
+	base = 36,
+	tMin = 1,
+	tMax = 26,
+	skew = 38,
+	damp = 700,
+	initialBias = 72,
+	initialN = 128, // 0x80
+	delimiter = '-', // '\x2D'
+
+	/** Regular expressions */
+	regexPunycode = /^xn--/,
+	regexNonASCII = /[^\x20-\x7E]/, // unprintable ASCII chars + non-ASCII chars
+	regexSeparators = /[\x2E\u3002\uFF0E\uFF61]/g, // RFC 3490 separators
+
+	/** Error messages */
+	errors = {
+		'overflow': 'Overflow: input needs wider integers to process',
+		'not-basic': 'Illegal input >= 0x80 (not a basic code point)',
+		'invalid-input': 'Invalid input'
+	},
+
+	/** Convenience shortcuts */
+	baseMinusTMin = base - tMin,
+	floor = Math.floor,
+	stringFromCharCode = String.fromCharCode,
+
+	/** Temporary variable */
+	key;
+
+	/*--------------------------------------------------------------------------*/
+
+	/**
+	 * A generic error utility function.
+	 * @private
+	 * @param {String} type The error type.
+	 * @returns {Error} Throws a `RangeError` with the applicable error message.
+	 */
+	function error(type) {
+		throw new RangeError(errors[type]);
+	}
+
+	/**
+	 * A generic `Array#map` utility function.
+	 * @private
+	 * @param {Array} array The array to iterate over.
+	 * @param {Function} callback The function that gets called for every array
+	 * item.
+	 * @returns {Array} A new array of values returned by the callback function.
+	 */
+	function map(array, fn) {
+		var length = array.length;
+		var result = [];
+		while (length--) {
+			result[length] = fn(array[length]);
+		}
+		return result;
+	}
+
+	/**
+	 * A simple `Array#map`-like wrapper to work with domain name strings or email
+	 * addresses.
+	 * @private
+	 * @param {String} domain The domain name or email address.
+	 * @param {Function} callback The function that gets called for every
+	 * character.
+	 * @returns {Array} A new string of characters returned by the callback
+	 * function.
+	 */
+	function mapDomain(string, fn) {
+		var parts = string.split('@');
+		var result = '';
+		if (parts.length > 1) {
+			// In email addresses, only the domain name should be punycoded. Leave
+			// the local part (i.e. everything up to `@`) intact.
+			result = parts[0] + '@';
+			string = parts[1];
+		}
+		// Avoid `split(regex)` for IE8 compatibility. See #17.
+		string = string.replace(regexSeparators, '\x2E');
+		var labels = string.split('.');
+		var encoded = map(labels, fn).join('.');
+		return result + encoded;
+	}
+
+	/**
+	 * Creates an array containing the numeric code points of each Unicode
+	 * character in the string. While JavaScript uses UCS-2 internally,
+	 * this function will convert a pair of surrogate halves (each of which
+	 * UCS-2 exposes as separate characters) into a single code point,
+	 * matching UTF-16.
+	 * @see `punycode.ucs2.encode`
+	 * @see <https://mathiasbynens.be/notes/javascript-encoding>
+	 * @memberOf punycode.ucs2
+	 * @name decode
+	 * @param {String} string The Unicode input string (UCS-2).
+	 * @returns {Array} The new array of code points.
+	 */
+	function ucs2decode(string) {
+		var output = [],
+		    counter = 0,
+		    length = string.length,
+		    value,
+		    extra;
+		while (counter < length) {
+			value = string.charCodeAt(counter++);
+			if (value >= 0xD800 && value <= 0xDBFF && counter < length) {
+				// high surrogate, and there is a next character
+				extra = string.charCodeAt(counter++);
+				if ((extra & 0xFC00) == 0xDC00) { // low surrogate
+					output.push(((value & 0x3FF) << 10) + (extra & 0x3FF) + 0x10000);
+				} else {
+					// unmatched surrogate; only append this code unit, in case the next
+					// code unit is the high surrogate of a surrogate pair
+					output.push(value);
+					counter--;
+				}
+			} else {
+				output.push(value);
+			}
+		}
+		return output;
+	}
+
+	/**
+	 * Creates a string based on an array of numeric code points.
+	 * @see `punycode.ucs2.decode`
+	 * @memberOf punycode.ucs2
+	 * @name encode
+	 * @param {Array} codePoints The array of numeric code points.
+	 * @returns {String} The new Unicode string (UCS-2).
+	 */
+	function ucs2encode(array) {
+		return map(array, function(value) {
+			var output = '';
+			if (value > 0xFFFF) {
+				value -= 0x10000;
+				output += stringFromCharCode(value >>> 10 & 0x3FF | 0xD800);
+				value = 0xDC00 | value & 0x3FF;
+			}
+			output += stringFromCharCode(value);
+			return output;
+		}).join('');
+	}
+
+	/**
+	 * Converts a basic code point into a digit/integer.
+	 * @see `digitToBasic()`
+	 * @private
+	 * @param {Number} codePoint The basic numeric code point value.
+	 * @returns {Number} The numeric value of a basic code point (for use in
+	 * representing integers) in the range `0` to `base - 1`, or `base` if
+	 * the code point does not represent a value.
+	 */
+	function basicToDigit(codePoint) {
+		if (codePoint - 48 < 10) {
+			return codePoint - 22;
+		}
+		if (codePoint - 65 < 26) {
+			return codePoint - 65;
+		}
+		if (codePoint - 97 < 26) {
+			return codePoint - 97;
+		}
+		return base;
+	}
+
+	/**
+	 * Converts a digit/integer into a basic code point.
+	 * @see `basicToDigit()`
+	 * @private
+	 * @param {Number} digit The numeric value of a basic code point.
+	 * @returns {Number} The basic code point whose value (when used for
+	 * representing integers) is `digit`, which needs to be in the range
+	 * `0` to `base - 1`. If `flag` is non-zero, the uppercase form is
+	 * used; else, the lowercase form is used. The behavior is undefined
+	 * if `flag` is non-zero and `digit` has no uppercase form.
+	 */
+	function digitToBasic(digit, flag) {
+		//  0..25 map to ASCII a..z or A..Z
+		// 26..35 map to ASCII 0..9
+		return digit + 22 + 75 * (digit < 26) - ((flag != 0) << 5);
+	}
+
+	/**
+	 * Bias adaptation function as per section 3.4 of RFC 3492.
+	 * https://tools.ietf.org/html/rfc3492#section-3.4
+	 * @private
+	 */
+	function adapt(delta, numPoints, firstTime) {
+		var k = 0;
+		delta = firstTime ? floor(delta / damp) : delta >> 1;
+		delta += floor(delta / numPoints);
+		for (/* no initialization */; delta > baseMinusTMin * tMax >> 1; k += base) {
+			delta = floor(delta / baseMinusTMin);
+		}
+		return floor(k + (baseMinusTMin + 1) * delta / (delta + skew));
+	}
+
+	/**
+	 * Converts a Punycode string of ASCII-only symbols to a string of Unicode
+	 * symbols.
+	 * @memberOf punycode
+	 * @param {String} input The Punycode string of ASCII-only symbols.
+	 * @returns {String} The resulting string of Unicode symbols.
+	 */
+	function decode(input) {
+		// Don't use UCS-2
+		var output = [],
+		    inputLength = input.length,
+		    out,
+		    i = 0,
+		    n = initialN,
+		    bias = initialBias,
+		    basic,
+		    j,
+		    index,
+		    oldi,
+		    w,
+		    k,
+		    digit,
+		    t,
+		    /** Cached calculation results */
+		    baseMinusT;
+
+		// Handle the basic code points: let `basic` be the number of input code
+		// points before the last delimiter, or `0` if there is none, then copy
+		// the first basic code points to the output.
+
+		basic = input.lastIndexOf(delimiter);
+		if (basic < 0) {
+			basic = 0;
+		}
+
+		for (j = 0; j < basic; ++j) {
+			// if it's not a basic code point
+			if (input.charCodeAt(j) >= 0x80) {
+				error('not-basic');
+			}
+			output.push(input.charCodeAt(j));
+		}
+
+		// Main decoding loop: start just after the last delimiter if any basic code
+		// points were copied; start at the beginning otherwise.
+
+		for (index = basic > 0 ? basic + 1 : 0; index < inputLength; /* no final expression */) {
+
+			// `index` is the index of the next character to be consumed.
+			// Decode a generalized variable-length integer into `delta`,
+			// which gets added to `i`. The overflow checking is easier
+			// if we increase `i` as we go, then subtract off its starting
+			// value at the end to obtain `delta`.
+			for (oldi = i, w = 1, k = base; /* no condition */; k += base) {
+
+				if (index >= inputLength) {
+					error('invalid-input');
+				}
+
+				digit = basicToDigit(input.charCodeAt(index++));
+
+				if (digit >= base || digit > floor((maxInt - i) / w)) {
+					error('overflow');
+				}
+
+				i += digit * w;
+				t = k <= bias ? tMin : (k >= bias + tMax ? tMax : k - bias);
+
+				if (digit < t) {
+					break;
+				}
+
+				baseMinusT = base - t;
+				if (w > floor(maxInt / baseMinusT)) {
+					error('overflow');
+				}
+
+				w *= baseMinusT;
+
+			}
+
+			out = output.length + 1;
+			bias = adapt(i - oldi, out, oldi == 0);
+
+			// `i` was supposed to wrap around from `out` to `0`,
+			// incrementing `n` each time, so we'll fix that now:
+			if (floor(i / out) > maxInt - n) {
+				error('overflow');
+			}
+
+			n += floor(i / out);
+			i %= out;
+
+			// Insert `n` at position `i` of the output
+			output.splice(i++, 0, n);
+
+		}
+
+		return ucs2encode(output);
+	}
+
+	/**
+	 * Converts a string of Unicode symbols (e.g. a domain name label) to a
+	 * Punycode string of ASCII-only symbols.
+	 * @memberOf punycode
+	 * @param {String} input The string of Unicode symbols.
+	 * @returns {String} The resulting Punycode string of ASCII-only symbols.
+	 */
+	function encode(input) {
+		var n,
+		    delta,
+		    handledCPCount,
+		    basicLength,
+		    bias,
+		    j,
+		    m,
+		    q,
+		    k,
+		    t,
+		    currentValue,
+		    output = [],
+		    /** `inputLength` will hold the number of code points in `input`. */
+		    inputLength,
+		    /** Cached calculation results */
+		    handledCPCountPlusOne,
+		    baseMinusT,
+		    qMinusT;
+
+		// Convert the input in UCS-2 to Unicode
+		input = ucs2decode(input);
+
+		// Cache the length
+		inputLength = input.length;
+
+		// Initialize the state
+		n = initialN;
+		delta = 0;
+		bias = initialBias;
+
+		// Handle the basic code points
+		for (j = 0; j < inputLength; ++j) {
+			currentValue = input[j];
+			if (currentValue < 0x80) {
+				output.push(stringFromCharCode(currentValue));
+			}
+		}
+
+		handledCPCount = basicLength = output.length;
+
+		// `handledCPCount` is the number of code points that have been handled;
+		// `basicLength` is the number of basic code points.
+
+		// Finish the basic string - if it is not empty - with a delimiter
+		if (basicLength) {
+			output.push(delimiter);
+		}
+
+		// Main encoding loop:
+		while (handledCPCount < inputLength) {
+
+			// All non-basic code points < n have been handled already. Find the next
+			// larger one:
+			for (m = maxInt, j = 0; j < inputLength; ++j) {
+				currentValue = input[j];
+				if (currentValue >= n && currentValue < m) {
+					m = currentValue;
+				}
+			}
+
+			// Increase `delta` enough to advance the decoder's <n,i> state to <m,0>,
+			// but guard against overflow
+			handledCPCountPlusOne = handledCPCount + 1;
+			if (m - n > floor((maxInt - delta) / handledCPCountPlusOne)) {
+				error('overflow');
+			}
+
+			delta += (m - n) * handledCPCountPlusOne;
+			n = m;
+
+			for (j = 0; j < inputLength; ++j) {
+				currentValue = input[j];
+
+				if (currentValue < n && ++delta > maxInt) {
+					error('overflow');
+				}
+
+				if (currentValue == n) {
+					// Represent delta as a generalized variable-length integer
+					for (q = delta, k = base; /* no condition */; k += base) {
+						t = k <= bias ? tMin : (k >= bias + tMax ? tMax : k - bias);
+						if (q < t) {
+							break;
+						}
+						qMinusT = q - t;
+						baseMinusT = base - t;
+						output.push(
+							stringFromCharCode(digitToBasic(t + qMinusT % baseMinusT, 0))
+						);
+						q = floor(qMinusT / baseMinusT);
+					}
+
+					output.push(stringFromCharCode(digitToBasic(q, 0)));
+					bias = adapt(delta, handledCPCountPlusOne, handledCPCount == basicLength);
+					delta = 0;
+					++handledCPCount;
+				}
+			}
+
+			++delta;
+			++n;
+
+		}
+		return output.join('');
+	}
+
+	/**
+	 * Converts a Punycode string representing a domain name or an email address
+	 * to Unicode. Only the Punycoded parts of the input will be converted, i.e.
+	 * it doesn't matter if you call it on a string that has already been
+	 * converted to Unicode.
+	 * @memberOf punycode
+	 * @param {String} input The Punycoded domain name or email address to
+	 * convert to Unicode.
+	 * @returns {String} The Unicode representation of the given Punycode
+	 * string.
+	 */
+	function toUnicode(input) {
+		return mapDomain(input, function(string) {
+			return regexPunycode.test(string)
+				? decode(string.slice(4).toLowerCase())
+				: string;
+		});
+	}
+
+	/**
+	 * Converts a Unicode string representing a domain name or an email address to
+	 * Punycode. Only the non-ASCII parts of the domain name will be converted,
+	 * i.e. it doesn't matter if you call it with a domain that's already in
+	 * ASCII.
+	 * @memberOf punycode
+	 * @param {String} input The domain name or email address to convert, as a
+	 * Unicode string.
+	 * @returns {String} The Punycode representation of the given domain name or
+	 * email address.
+	 */
+	function toASCII(input) {
+		return mapDomain(input, function(string) {
+			return regexNonASCII.test(string)
+				? 'xn--' + encode(string)
+				: string;
+		});
+	}
+
+	/*--------------------------------------------------------------------------*/
+
+	/** Define the public API */
+	punycode = {
+		/**
+		 * A string representing the current Punycode.js version number.
+		 * @memberOf punycode
+		 * @type String
+		 */
+		'version': '1.4.1',
+		/**
+		 * An object of methods to convert from JavaScript's internal character
+		 * representation (UCS-2) to Unicode code points, and back.
+		 * @see <https://mathiasbynens.be/notes/javascript-encoding>
+		 * @memberOf punycode
+		 * @type Object
+		 */
+		'ucs2': {
+			'decode': ucs2decode,
+			'encode': ucs2encode
+		},
+		'decode': decode,
+		'encode': encode,
+		'toASCII': toASCII,
+		'toUnicode': toUnicode
+	};
+
+	/** Expose `punycode` */
+	// Some AMD build optimizers, like r.js, check for specific condition patterns
+	// like the following:
+	if (
+		typeof define == 'function' &&
+		typeof define.amd == 'object' &&
+		define.amd
+	) {
+		define('punycode', function() {
+			return punycode;
+		});
+	} else if (freeExports && freeModule) {
+		if (module.exports == freeExports) {
+			// in Node.js, io.js, or RingoJS v0.8.0+
+			freeModule.exports = punycode;
+		} else {
+			// in Narwhal or RingoJS v0.7.0-
+			for (key in punycode) {
+				punycode.hasOwnProperty(key) && (freeExports[key] = punycode[key]);
+			}
+		}
+	} else {
+		// in Rhino or a web browser
+		root.punycode = punycode;
+	}
+
+}(this));
+
+}).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
+},{}],4340:[function(require,module,exports){
+// Copyright Joyent, Inc. and other Node contributors.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a
+// copy of this software and associated documentation files (the
+// "Software"), to deal in the Software without restriction, including
+// without limitation the rights to use, copy, modify, merge, publish,
+// distribute, sublicense, and/or sell copies of the Software, and to permit
+// persons to whom the Software is furnished to do so, subject to the
+// following conditions:
+//
+// The above copyright notice and this permission notice shall be included
+// in all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+// OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+// NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+// DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+// OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+// USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+'use strict';
+
+// If obj.hasOwnProperty has been overridden, then calling
+// obj.hasOwnProperty(prop) will break.
+// See: https://github.com/joyent/node/issues/1707
+function hasOwnProperty(obj, prop) {
+  return Object.prototype.hasOwnProperty.call(obj, prop);
+}
+
+module.exports = function(qs, sep, eq, options) {
+  sep = sep || '&';
+  eq = eq || '=';
+  var obj = {};
+
+  if (typeof qs !== 'string' || qs.length === 0) {
+    return obj;
+  }
+
+  var regexp = /\+/g;
+  qs = qs.split(sep);
+
+  var maxKeys = 1000;
+  if (options && typeof options.maxKeys === 'number') {
+    maxKeys = options.maxKeys;
+  }
+
+  var len = qs.length;
+  // maxKeys <= 0 means that we should not limit keys count
+  if (maxKeys > 0 && len > maxKeys) {
+    len = maxKeys;
+  }
+
+  for (var i = 0; i < len; ++i) {
+    var x = qs[i].replace(regexp, '%20'),
+        idx = x.indexOf(eq),
+        kstr, vstr, k, v;
+
+    if (idx >= 0) {
+      kstr = x.substr(0, idx);
+      vstr = x.substr(idx + 1);
+    } else {
+      kstr = x;
+      vstr = '';
+    }
+
+    k = decodeURIComponent(kstr);
+    v = decodeURIComponent(vstr);
+
+    if (!hasOwnProperty(obj, k)) {
+      obj[k] = v;
+    } else if (isArray(obj[k])) {
+      obj[k].push(v);
+    } else {
+      obj[k] = [obj[k], v];
+    }
+  }
+
+  return obj;
+};
+
+var isArray = Array.isArray || function (xs) {
+  return Object.prototype.toString.call(xs) === '[object Array]';
+};
+
+},{}],4341:[function(require,module,exports){
+// Copyright Joyent, Inc. and other Node contributors.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a
+// copy of this software and associated documentation files (the
+// "Software"), to deal in the Software without restriction, including
+// without limitation the rights to use, copy, modify, merge, publish,
+// distribute, sublicense, and/or sell copies of the Software, and to permit
+// persons to whom the Software is furnished to do so, subject to the
+// following conditions:
+//
+// The above copyright notice and this permission notice shall be included
+// in all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+// OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+// NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+// DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+// OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+// USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+'use strict';
+
+var stringifyPrimitive = function(v) {
+  switch (typeof v) {
+    case 'string':
+      return v;
+
+    case 'boolean':
+      return v ? 'true' : 'false';
+
+    case 'number':
+      return isFinite(v) ? v : '';
+
+    default:
+      return '';
+  }
+};
+
+module.exports = function(obj, sep, eq, name) {
+  sep = sep || '&';
+  eq = eq || '=';
+  if (obj === null) {
+    obj = undefined;
+  }
+
+  if (typeof obj === 'object') {
+    return map(objectKeys(obj), function(k) {
+      var ks = encodeURIComponent(stringifyPrimitive(k)) + eq;
+      if (isArray(obj[k])) {
+        return map(obj[k], function(v) {
+          return ks + encodeURIComponent(stringifyPrimitive(v));
+        }).join(sep);
+      } else {
+        return ks + encodeURIComponent(stringifyPrimitive(obj[k]));
+      }
+    }).join(sep);
+
+  }
+
+  if (!name) return '';
+  return encodeURIComponent(stringifyPrimitive(name)) + eq +
+         encodeURIComponent(stringifyPrimitive(obj));
+};
+
+var isArray = Array.isArray || function (xs) {
+  return Object.prototype.toString.call(xs) === '[object Array]';
+};
+
+function map (xs, f) {
+  if (xs.map) return xs.map(f);
+  var res = [];
+  for (var i = 0; i < xs.length; i++) {
+    res.push(f(xs[i], i));
+  }
+  return res;
+}
+
+var objectKeys = Object.keys || function (obj) {
+  var res = [];
+  for (var key in obj) {
+    if (Object.prototype.hasOwnProperty.call(obj, key)) res.push(key);
+  }
+  return res;
+};
+
+},{}],4342:[function(require,module,exports){
+'use strict';
+
+exports.decode = exports.parse = require('./decode');
+exports.encode = exports.stringify = require('./encode');
+
+},{"./decode":4340,"./encode":4341}],4343:[function(require,module,exports){
 arguments[4][3944][0].apply(exports,arguments)
-},{"_process":4329,"dup":3944,"safe-buffer":4355}],4338:[function(require,module,exports){
+},{"_process":4331,"dup":3944,"safe-buffer":4361}],4344:[function(require,module,exports){
 (function (process,global){
 'use strict'
 
@@ -152153,10 +153001,10 @@ function randomFillSync (buf, offset, size) {
 }
 
 }).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"_process":4329,"randombytes":4337,"safe-buffer":4355}],4339:[function(require,module,exports){
+},{"_process":4331,"randombytes":4343,"safe-buffer":4361}],4345:[function(require,module,exports){
 module.exports = require('./lib/_stream_duplex.js');
 
-},{"./lib/_stream_duplex.js":4340}],4340:[function(require,module,exports){
+},{"./lib/_stream_duplex.js":4346}],4346:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -152288,7 +153136,7 @@ Duplex.prototype._destroy = function (err, cb) {
 
   pna.nextTick(cb, err);
 };
-},{"./_stream_readable":4342,"./_stream_writable":4344,"core-util-is":4241,"inherits":4309,"process-nextick-args":4328}],4341:[function(require,module,exports){
+},{"./_stream_readable":4348,"./_stream_writable":4350,"core-util-is":4242,"inherits":4311,"process-nextick-args":4330}],4347:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -152336,7 +153184,7 @@ function PassThrough(options) {
 PassThrough.prototype._transform = function (chunk, encoding, cb) {
   cb(null, chunk);
 };
-},{"./_stream_transform":4343,"core-util-is":4241,"inherits":4309}],4342:[function(require,module,exports){
+},{"./_stream_transform":4349,"core-util-is":4242,"inherits":4311}],4348:[function(require,module,exports){
 (function (process,global){
 // Copyright Joyent, Inc. and other Node contributors.
 //
@@ -153358,7 +154206,7 @@ function indexOf(xs, x) {
   return -1;
 }
 }).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"./_stream_duplex":4340,"./internal/streams/BufferList":4345,"./internal/streams/destroy":4346,"./internal/streams/stream":4347,"_process":4329,"core-util-is":4241,"events":4277,"inherits":4309,"isarray":4311,"process-nextick-args":4328,"safe-buffer":4348,"string_decoder/":4349,"util":4194}],4343:[function(require,module,exports){
+},{"./_stream_duplex":4346,"./internal/streams/BufferList":4351,"./internal/streams/destroy":4352,"./internal/streams/stream":4353,"_process":4331,"core-util-is":4242,"events":4278,"inherits":4311,"isarray":4313,"process-nextick-args":4330,"safe-buffer":4354,"string_decoder/":4355,"util":4194}],4349:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -153573,7 +154421,7 @@ function done(stream, er, data) {
 
   return stream.push(null);
 }
-},{"./_stream_duplex":4340,"core-util-is":4241,"inherits":4309}],4344:[function(require,module,exports){
+},{"./_stream_duplex":4346,"core-util-is":4242,"inherits":4311}],4350:[function(require,module,exports){
 (function (process,global,setImmediate){
 // Copyright Joyent, Inc. and other Node contributors.
 //
@@ -154263,7 +155111,7 @@ Writable.prototype._destroy = function (err, cb) {
   cb(err);
 };
 }).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {},require("timers").setImmediate)
-},{"./_stream_duplex":4340,"./internal/streams/destroy":4346,"./internal/streams/stream":4347,"_process":4329,"core-util-is":4241,"inherits":4309,"process-nextick-args":4328,"safe-buffer":4348,"timers":4367,"util-deprecate":4368}],4345:[function(require,module,exports){
+},{"./_stream_duplex":4346,"./internal/streams/destroy":4352,"./internal/streams/stream":4353,"_process":4331,"core-util-is":4242,"inherits":4311,"process-nextick-args":4330,"safe-buffer":4354,"timers":4392,"util-deprecate":4395}],4351:[function(require,module,exports){
 'use strict';
 
 function _classCallCheck(instance, Constructor) { if (!(instance instanceof Constructor)) { throw new TypeError("Cannot call a class as a function"); } }
@@ -154343,7 +155191,7 @@ if (util && util.inspect && util.inspect.custom) {
     return this.constructor.name + ' ' + obj;
   };
 }
-},{"safe-buffer":4348,"util":4194}],4346:[function(require,module,exports){
+},{"safe-buffer":4354,"util":4194}],4352:[function(require,module,exports){
 'use strict';
 
 /*<replacement>*/
@@ -154418,11 +155266,11 @@ module.exports = {
   destroy: destroy,
   undestroy: undestroy
 };
-},{"process-nextick-args":4328}],4347:[function(require,module,exports){
+},{"process-nextick-args":4330}],4353:[function(require,module,exports){
 arguments[4][4236][0].apply(exports,arguments)
-},{"dup":4236,"events":4277}],4348:[function(require,module,exports){
+},{"dup":4236,"events":4278}],4354:[function(require,module,exports){
 arguments[4][4146][0].apply(exports,arguments)
-},{"buffer":4239,"dup":4146}],4349:[function(require,module,exports){
+},{"buffer":4239,"dup":4146}],4355:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -154719,10 +155567,10 @@ function simpleWrite(buf) {
 function simpleEnd(buf) {
   return buf && buf.length ? this.write(buf) : '';
 }
-},{"safe-buffer":4348}],4350:[function(require,module,exports){
+},{"safe-buffer":4354}],4356:[function(require,module,exports){
 module.exports = require('./readable').PassThrough
 
-},{"./readable":4351}],4351:[function(require,module,exports){
+},{"./readable":4357}],4357:[function(require,module,exports){
 exports = module.exports = require('./lib/_stream_readable.js');
 exports.Stream = exports;
 exports.Readable = exports;
@@ -154731,15 +155579,15 @@ exports.Duplex = require('./lib/_stream_duplex.js');
 exports.Transform = require('./lib/_stream_transform.js');
 exports.PassThrough = require('./lib/_stream_passthrough.js');
 
-},{"./lib/_stream_duplex.js":4340,"./lib/_stream_passthrough.js":4341,"./lib/_stream_readable.js":4342,"./lib/_stream_transform.js":4343,"./lib/_stream_writable.js":4344}],4352:[function(require,module,exports){
+},{"./lib/_stream_duplex.js":4346,"./lib/_stream_passthrough.js":4347,"./lib/_stream_readable.js":4348,"./lib/_stream_transform.js":4349,"./lib/_stream_writable.js":4350}],4358:[function(require,module,exports){
 module.exports = require('./readable').Transform
 
-},{"./readable":4351}],4353:[function(require,module,exports){
+},{"./readable":4357}],4359:[function(require,module,exports){
 module.exports = require('./lib/_stream_writable.js');
 
-},{"./lib/_stream_writable.js":4344}],4354:[function(require,module,exports){
+},{"./lib/_stream_writable.js":4350}],4360:[function(require,module,exports){
 arguments[4][3945][0].apply(exports,arguments)
-},{"buffer":4239,"dup":3945,"hash-base":4279,"inherits":4309}],4355:[function(require,module,exports){
+},{"buffer":4239,"dup":3945,"hash-base":4280,"inherits":4311}],4361:[function(require,module,exports){
 /*! safe-buffer. MIT License. Feross Aboukhadijeh <https://feross.org/opensource> */
 /* eslint-disable node/no-deprecated-api */
 var buffer = require('buffer')
@@ -154806,7 +155654,7 @@ SafeBuffer.allocUnsafeSlow = function (size) {
   return buffer.SlowBuffer(size)
 }
 
-},{"buffer":4239}],4356:[function(require,module,exports){
+},{"buffer":4239}],4362:[function(require,module,exports){
 (function (process){
 /* eslint-disable node/no-deprecated-api */
 
@@ -154887,23 +155735,23 @@ if (!safer.constants) {
 module.exports = safer
 
 }).call(this,require('_process'))
-},{"_process":4329,"buffer":4239}],4357:[function(require,module,exports){
+},{"_process":4331,"buffer":4239}],4363:[function(require,module,exports){
 arguments[4][4151][0].apply(exports,arguments)
-},{"dup":4151,"safe-buffer":4355}],4358:[function(require,module,exports){
+},{"dup":4151,"safe-buffer":4361}],4364:[function(require,module,exports){
 arguments[4][4152][0].apply(exports,arguments)
-},{"./sha":4359,"./sha1":4360,"./sha224":4361,"./sha256":4362,"./sha384":4363,"./sha512":4364,"dup":4152}],4359:[function(require,module,exports){
+},{"./sha":4365,"./sha1":4366,"./sha224":4367,"./sha256":4368,"./sha384":4369,"./sha512":4370,"dup":4152}],4365:[function(require,module,exports){
 arguments[4][4153][0].apply(exports,arguments)
-},{"./hash":4357,"dup":4153,"inherits":4309,"safe-buffer":4355}],4360:[function(require,module,exports){
+},{"./hash":4363,"dup":4153,"inherits":4311,"safe-buffer":4361}],4366:[function(require,module,exports){
 arguments[4][4154][0].apply(exports,arguments)
-},{"./hash":4357,"dup":4154,"inherits":4309,"safe-buffer":4355}],4361:[function(require,module,exports){
+},{"./hash":4363,"dup":4154,"inherits":4311,"safe-buffer":4361}],4367:[function(require,module,exports){
 arguments[4][4155][0].apply(exports,arguments)
-},{"./hash":4357,"./sha256":4362,"dup":4155,"inherits":4309,"safe-buffer":4355}],4362:[function(require,module,exports){
+},{"./hash":4363,"./sha256":4368,"dup":4155,"inherits":4311,"safe-buffer":4361}],4368:[function(require,module,exports){
 arguments[4][4156][0].apply(exports,arguments)
-},{"./hash":4357,"dup":4156,"inherits":4309,"safe-buffer":4355}],4363:[function(require,module,exports){
+},{"./hash":4363,"dup":4156,"inherits":4311,"safe-buffer":4361}],4369:[function(require,module,exports){
 arguments[4][4157][0].apply(exports,arguments)
-},{"./hash":4357,"./sha512":4364,"dup":4157,"inherits":4309,"safe-buffer":4355}],4364:[function(require,module,exports){
+},{"./hash":4363,"./sha512":4370,"dup":4157,"inherits":4311,"safe-buffer":4361}],4370:[function(require,module,exports){
 arguments[4][4158][0].apply(exports,arguments)
-},{"./hash":4357,"dup":4158,"inherits":4309,"safe-buffer":4355}],4365:[function(require,module,exports){
+},{"./hash":4363,"dup":4158,"inherits":4311,"safe-buffer":4361}],4371:[function(require,module,exports){
 // Copyright Joyent, Inc. and other Node contributors.
 //
 // Permission is hereby granted, free of charge, to any person obtaining a
@@ -155032,9 +155880,719 @@ Stream.prototype.pipe = function(dest, options) {
   return dest;
 };
 
-},{"events":4277,"inherits":4309,"readable-stream/duplex.js":4339,"readable-stream/passthrough.js":4350,"readable-stream/readable.js":4351,"readable-stream/transform.js":4352,"readable-stream/writable.js":4353}],4366:[function(require,module,exports){
-arguments[4][4349][0].apply(exports,arguments)
-},{"dup":4349,"safe-buffer":4355}],4367:[function(require,module,exports){
+},{"events":4278,"inherits":4311,"readable-stream/duplex.js":4345,"readable-stream/passthrough.js":4356,"readable-stream/readable.js":4357,"readable-stream/transform.js":4358,"readable-stream/writable.js":4359}],4372:[function(require,module,exports){
+(function (global){
+var ClientRequest = require('./lib/request')
+var response = require('./lib/response')
+var extend = require('xtend')
+var statusCodes = require('builtin-status-codes')
+var url = require('url')
+
+var http = exports
+
+http.request = function (opts, cb) {
+	if (typeof opts === 'string')
+		opts = url.parse(opts)
+	else
+		opts = extend(opts)
+
+	// Normally, the page is loaded from http or https, so not specifying a protocol
+	// will result in a (valid) protocol-relative url. However, this won't work if
+	// the protocol is something else, like 'file:'
+	var defaultProtocol = global.location.protocol.search(/^https?:$/) === -1 ? 'http:' : ''
+
+	var protocol = opts.protocol || defaultProtocol
+	var host = opts.hostname || opts.host
+	var port = opts.port
+	var path = opts.path || '/'
+
+	// Necessary for IPv6 addresses
+	if (host && host.indexOf(':') !== -1)
+		host = '[' + host + ']'
+
+	// This may be a relative url. The browser should always be able to interpret it correctly.
+	opts.url = (host ? (protocol + '//' + host) : '') + (port ? ':' + port : '') + path
+	opts.method = (opts.method || 'GET').toUpperCase()
+	opts.headers = opts.headers || {}
+
+	// Also valid opts.auth, opts.mode
+
+	var req = new ClientRequest(opts)
+	if (cb)
+		req.on('response', cb)
+	return req
+}
+
+http.get = function get (opts, cb) {
+	var req = http.request(opts, cb)
+	req.end()
+	return req
+}
+
+http.ClientRequest = ClientRequest
+http.IncomingMessage = response.IncomingMessage
+
+http.Agent = function () {}
+http.Agent.defaultMaxSockets = 4
+
+http.globalAgent = new http.Agent()
+
+http.STATUS_CODES = statusCodes
+
+http.METHODS = [
+	'CHECKOUT',
+	'CONNECT',
+	'COPY',
+	'DELETE',
+	'GET',
+	'HEAD',
+	'LOCK',
+	'M-SEARCH',
+	'MERGE',
+	'MKACTIVITY',
+	'MKCOL',
+	'MOVE',
+	'NOTIFY',
+	'OPTIONS',
+	'PATCH',
+	'POST',
+	'PROPFIND',
+	'PROPPATCH',
+	'PURGE',
+	'PUT',
+	'REPORT',
+	'SEARCH',
+	'SUBSCRIBE',
+	'TRACE',
+	'UNLOCK',
+	'UNSUBSCRIBE'
+]
+}).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
+},{"./lib/request":4374,"./lib/response":4375,"builtin-status-codes":4240,"url":4393,"xtend":4399}],4373:[function(require,module,exports){
+(function (global){
+exports.fetch = isFunction(global.fetch) && isFunction(global.ReadableStream)
+
+exports.writableStream = isFunction(global.WritableStream)
+
+exports.abortController = isFunction(global.AbortController)
+
+// The xhr request to example.com may violate some restrictive CSP configurations,
+// so if we're running in a browser that supports `fetch`, avoid calling getXHR()
+// and assume support for certain features below.
+var xhr
+function getXHR () {
+	// Cache the xhr value
+	if (xhr !== undefined) return xhr
+
+	if (global.XMLHttpRequest) {
+		xhr = new global.XMLHttpRequest()
+		// If XDomainRequest is available (ie only, where xhr might not work
+		// cross domain), use the page location. Otherwise use example.com
+		// Note: this doesn't actually make an http request.
+		try {
+			xhr.open('GET', global.XDomainRequest ? '/' : 'https://example.com')
+		} catch(e) {
+			xhr = null
+		}
+	} else {
+		// Service workers don't have XHR
+		xhr = null
+	}
+	return xhr
+}
+
+function checkTypeSupport (type) {
+	var xhr = getXHR()
+	if (!xhr) return false
+	try {
+		xhr.responseType = type
+		return xhr.responseType === type
+	} catch (e) {}
+	return false
+}
+
+// If fetch is supported, then arraybuffer will be supported too. Skip calling
+// checkTypeSupport(), since that calls getXHR().
+exports.arraybuffer = exports.fetch || checkTypeSupport('arraybuffer')
+
+// These next two tests unavoidably show warnings in Chrome. Since fetch will always
+// be used if it's available, just return false for these to avoid the warnings.
+exports.msstream = !exports.fetch && checkTypeSupport('ms-stream')
+exports.mozchunkedarraybuffer = !exports.fetch && checkTypeSupport('moz-chunked-arraybuffer')
+
+// If fetch is supported, then overrideMimeType will be supported too. Skip calling
+// getXHR().
+exports.overrideMimeType = exports.fetch || (getXHR() ? isFunction(getXHR().overrideMimeType) : false)
+
+function isFunction (value) {
+	return typeof value === 'function'
+}
+
+xhr = null // Help gc
+
+}).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
+},{}],4374:[function(require,module,exports){
+(function (process,global,Buffer){
+var capability = require('./capability')
+var inherits = require('inherits')
+var response = require('./response')
+var stream = require('readable-stream')
+
+var IncomingMessage = response.IncomingMessage
+var rStates = response.readyStates
+
+function decideMode (preferBinary, useFetch) {
+	if (capability.fetch && useFetch) {
+		return 'fetch'
+	} else if (capability.mozchunkedarraybuffer) {
+		return 'moz-chunked-arraybuffer'
+	} else if (capability.msstream) {
+		return 'ms-stream'
+	} else if (capability.arraybuffer && preferBinary) {
+		return 'arraybuffer'
+	} else {
+		return 'text'
+	}
+}
+
+var ClientRequest = module.exports = function (opts) {
+	var self = this
+	stream.Writable.call(self)
+
+	self._opts = opts
+	self._body = []
+	self._headers = {}
+	if (opts.auth)
+		self.setHeader('Authorization', 'Basic ' + Buffer.from(opts.auth).toString('base64'))
+	Object.keys(opts.headers).forEach(function (name) {
+		self.setHeader(name, opts.headers[name])
+	})
+
+	var preferBinary
+	var useFetch = true
+	if (opts.mode === 'disable-fetch' || ('requestTimeout' in opts && !capability.abortController)) {
+		// If the use of XHR should be preferred. Not typically needed.
+		useFetch = false
+		preferBinary = true
+	} else if (opts.mode === 'prefer-streaming') {
+		// If streaming is a high priority but binary compatibility and
+		// the accuracy of the 'content-type' header aren't
+		preferBinary = false
+	} else if (opts.mode === 'allow-wrong-content-type') {
+		// If streaming is more important than preserving the 'content-type' header
+		preferBinary = !capability.overrideMimeType
+	} else if (!opts.mode || opts.mode === 'default' || opts.mode === 'prefer-fast') {
+		// Use binary if text streaming may corrupt data or the content-type header, or for speed
+		preferBinary = true
+	} else {
+		throw new Error('Invalid value for opts.mode')
+	}
+	self._mode = decideMode(preferBinary, useFetch)
+	self._fetchTimer = null
+
+	self.on('finish', function () {
+		self._onFinish()
+	})
+}
+
+inherits(ClientRequest, stream.Writable)
+
+ClientRequest.prototype.setHeader = function (name, value) {
+	var self = this
+	var lowerName = name.toLowerCase()
+	// This check is not necessary, but it prevents warnings from browsers about setting unsafe
+	// headers. To be honest I'm not entirely sure hiding these warnings is a good thing, but
+	// http-browserify did it, so I will too.
+	if (unsafeHeaders.indexOf(lowerName) !== -1)
+		return
+
+	self._headers[lowerName] = {
+		name: name,
+		value: value
+	}
+}
+
+ClientRequest.prototype.getHeader = function (name) {
+	var header = this._headers[name.toLowerCase()]
+	if (header)
+		return header.value
+	return null
+}
+
+ClientRequest.prototype.removeHeader = function (name) {
+	var self = this
+	delete self._headers[name.toLowerCase()]
+}
+
+ClientRequest.prototype._onFinish = function () {
+	var self = this
+
+	if (self._destroyed)
+		return
+	var opts = self._opts
+
+	var headersObj = self._headers
+	var body = null
+	if (opts.method !== 'GET' && opts.method !== 'HEAD') {
+        body = new Blob(self._body, {
+            type: (headersObj['content-type'] || {}).value || ''
+        });
+    }
+
+	// create flattened list of headers
+	var headersList = []
+	Object.keys(headersObj).forEach(function (keyName) {
+		var name = headersObj[keyName].name
+		var value = headersObj[keyName].value
+		if (Array.isArray(value)) {
+			value.forEach(function (v) {
+				headersList.push([name, v])
+			})
+		} else {
+			headersList.push([name, value])
+		}
+	})
+
+	if (self._mode === 'fetch') {
+		var signal = null
+		if (capability.abortController) {
+			var controller = new AbortController()
+			signal = controller.signal
+			self._fetchAbortController = controller
+
+			if ('requestTimeout' in opts && opts.requestTimeout !== 0) {
+				self._fetchTimer = global.setTimeout(function () {
+					self.emit('requestTimeout')
+					if (self._fetchAbortController)
+						self._fetchAbortController.abort()
+				}, opts.requestTimeout)
+			}
+		}
+
+		global.fetch(self._opts.url, {
+			method: self._opts.method,
+			headers: headersList,
+			body: body || undefined,
+			mode: 'cors',
+			credentials: opts.withCredentials ? 'include' : 'same-origin',
+			signal: signal
+		}).then(function (response) {
+			self._fetchResponse = response
+			self._connect()
+		}, function (reason) {
+			global.clearTimeout(self._fetchTimer)
+			if (!self._destroyed)
+				self.emit('error', reason)
+		})
+	} else {
+		var xhr = self._xhr = new global.XMLHttpRequest()
+		try {
+			xhr.open(self._opts.method, self._opts.url, true)
+		} catch (err) {
+			process.nextTick(function () {
+				self.emit('error', err)
+			})
+			return
+		}
+
+		// Can't set responseType on really old browsers
+		if ('responseType' in xhr)
+			xhr.responseType = self._mode
+
+		if ('withCredentials' in xhr)
+			xhr.withCredentials = !!opts.withCredentials
+
+		if (self._mode === 'text' && 'overrideMimeType' in xhr)
+			xhr.overrideMimeType('text/plain; charset=x-user-defined')
+
+		if ('requestTimeout' in opts) {
+			xhr.timeout = opts.requestTimeout
+			xhr.ontimeout = function () {
+				self.emit('requestTimeout')
+			}
+		}
+
+		headersList.forEach(function (header) {
+			xhr.setRequestHeader(header[0], header[1])
+		})
+
+		self._response = null
+		xhr.onreadystatechange = function () {
+			switch (xhr.readyState) {
+				case rStates.LOADING:
+				case rStates.DONE:
+					self._onXHRProgress()
+					break
+			}
+		}
+		// Necessary for streaming in Firefox, since xhr.response is ONLY defined
+		// in onprogress, not in onreadystatechange with xhr.readyState = 3
+		if (self._mode === 'moz-chunked-arraybuffer') {
+			xhr.onprogress = function () {
+				self._onXHRProgress()
+			}
+		}
+
+		xhr.onerror = function () {
+			if (self._destroyed)
+				return
+			self.emit('error', new Error('XHR error'))
+		}
+
+		try {
+			xhr.send(body)
+		} catch (err) {
+			process.nextTick(function () {
+				self.emit('error', err)
+			})
+			return
+		}
+	}
+}
+
+/**
+ * Checks if xhr.status is readable and non-zero, indicating no error.
+ * Even though the spec says it should be available in readyState 3,
+ * accessing it throws an exception in IE8
+ */
+function statusValid (xhr) {
+	try {
+		var status = xhr.status
+		return (status !== null && status !== 0)
+	} catch (e) {
+		return false
+	}
+}
+
+ClientRequest.prototype._onXHRProgress = function () {
+	var self = this
+
+	if (!statusValid(self._xhr) || self._destroyed)
+		return
+
+	if (!self._response)
+		self._connect()
+
+	self._response._onXHRProgress()
+}
+
+ClientRequest.prototype._connect = function () {
+	var self = this
+
+	if (self._destroyed)
+		return
+
+	self._response = new IncomingMessage(self._xhr, self._fetchResponse, self._mode, self._fetchTimer)
+	self._response.on('error', function(err) {
+		self.emit('error', err)
+	})
+
+	self.emit('response', self._response)
+}
+
+ClientRequest.prototype._write = function (chunk, encoding, cb) {
+	var self = this
+
+	self._body.push(chunk)
+	cb()
+}
+
+ClientRequest.prototype.abort = ClientRequest.prototype.destroy = function () {
+	var self = this
+	self._destroyed = true
+	global.clearTimeout(self._fetchTimer)
+	if (self._response)
+		self._response._destroyed = true
+	if (self._xhr)
+		self._xhr.abort()
+	else if (self._fetchAbortController)
+		self._fetchAbortController.abort()
+}
+
+ClientRequest.prototype.end = function (data, encoding, cb) {
+	var self = this
+	if (typeof data === 'function') {
+		cb = data
+		data = undefined
+	}
+
+	stream.Writable.prototype.end.call(self, data, encoding, cb)
+}
+
+ClientRequest.prototype.flushHeaders = function () {}
+ClientRequest.prototype.setTimeout = function () {}
+ClientRequest.prototype.setNoDelay = function () {}
+ClientRequest.prototype.setSocketKeepAlive = function () {}
+
+// Taken from http://www.w3.org/TR/XMLHttpRequest/#the-setrequestheader%28%29-method
+var unsafeHeaders = [
+	'accept-charset',
+	'accept-encoding',
+	'access-control-request-headers',
+	'access-control-request-method',
+	'connection',
+	'content-length',
+	'cookie',
+	'cookie2',
+	'date',
+	'dnt',
+	'expect',
+	'host',
+	'keep-alive',
+	'origin',
+	'referer',
+	'te',
+	'trailer',
+	'transfer-encoding',
+	'upgrade',
+	'via'
+]
+
+}).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {},require("buffer").Buffer)
+},{"./capability":4373,"./response":4375,"_process":4331,"buffer":4239,"inherits":4311,"readable-stream":4390}],4375:[function(require,module,exports){
+(function (process,global,Buffer){
+var capability = require('./capability')
+var inherits = require('inherits')
+var stream = require('readable-stream')
+
+var rStates = exports.readyStates = {
+	UNSENT: 0,
+	OPENED: 1,
+	HEADERS_RECEIVED: 2,
+	LOADING: 3,
+	DONE: 4
+}
+
+var IncomingMessage = exports.IncomingMessage = function (xhr, response, mode, fetchTimer) {
+	var self = this
+	stream.Readable.call(self)
+
+	self._mode = mode
+	self.headers = {}
+	self.rawHeaders = []
+	self.trailers = {}
+	self.rawTrailers = []
+
+	// Fake the 'close' event, but only once 'end' fires
+	self.on('end', function () {
+		// The nextTick is necessary to prevent the 'request' module from causing an infinite loop
+		process.nextTick(function () {
+			self.emit('close')
+		})
+	})
+
+	if (mode === 'fetch') {
+		self._fetchResponse = response
+
+		self.url = response.url
+		self.statusCode = response.status
+		self.statusMessage = response.statusText
+		
+		response.headers.forEach(function (header, key){
+			self.headers[key.toLowerCase()] = header
+			self.rawHeaders.push(key, header)
+		})
+
+		if (capability.writableStream) {
+			var writable = new WritableStream({
+				write: function (chunk) {
+					return new Promise(function (resolve, reject) {
+						if (self._destroyed) {
+							reject()
+						} else if(self.push(Buffer.from(chunk))) {
+							resolve()
+						} else {
+							self._resumeFetch = resolve
+						}
+					})
+				},
+				close: function () {
+					global.clearTimeout(fetchTimer)
+					if (!self._destroyed)
+						self.push(null)
+				},
+				abort: function (err) {
+					if (!self._destroyed)
+						self.emit('error', err)
+				}
+			})
+
+			try {
+				response.body.pipeTo(writable).catch(function (err) {
+					global.clearTimeout(fetchTimer)
+					if (!self._destroyed)
+						self.emit('error', err)
+				})
+				return
+			} catch (e) {} // pipeTo method isn't defined. Can't find a better way to feature test this
+		}
+		// fallback for when writableStream or pipeTo aren't available
+		var reader = response.body.getReader()
+		function read () {
+			reader.read().then(function (result) {
+				if (self._destroyed)
+					return
+				if (result.done) {
+					global.clearTimeout(fetchTimer)
+					self.push(null)
+					return
+				}
+				self.push(Buffer.from(result.value))
+				read()
+			}).catch(function (err) {
+				global.clearTimeout(fetchTimer)
+				if (!self._destroyed)
+					self.emit('error', err)
+			})
+		}
+		read()
+	} else {
+		self._xhr = xhr
+		self._pos = 0
+
+		self.url = xhr.responseURL
+		self.statusCode = xhr.status
+		self.statusMessage = xhr.statusText
+		var headers = xhr.getAllResponseHeaders().split(/\r?\n/)
+		headers.forEach(function (header) {
+			var matches = header.match(/^([^:]+):\s*(.*)/)
+			if (matches) {
+				var key = matches[1].toLowerCase()
+				if (key === 'set-cookie') {
+					if (self.headers[key] === undefined) {
+						self.headers[key] = []
+					}
+					self.headers[key].push(matches[2])
+				} else if (self.headers[key] !== undefined) {
+					self.headers[key] += ', ' + matches[2]
+				} else {
+					self.headers[key] = matches[2]
+				}
+				self.rawHeaders.push(matches[1], matches[2])
+			}
+		})
+
+		self._charset = 'x-user-defined'
+		if (!capability.overrideMimeType) {
+			var mimeType = self.rawHeaders['mime-type']
+			if (mimeType) {
+				var charsetMatch = mimeType.match(/;\s*charset=([^;])(;|$)/)
+				if (charsetMatch) {
+					self._charset = charsetMatch[1].toLowerCase()
+				}
+			}
+			if (!self._charset)
+				self._charset = 'utf-8' // best guess
+		}
+	}
+}
+
+inherits(IncomingMessage, stream.Readable)
+
+IncomingMessage.prototype._read = function () {
+	var self = this
+
+	var resolve = self._resumeFetch
+	if (resolve) {
+		self._resumeFetch = null
+		resolve()
+	}
+}
+
+IncomingMessage.prototype._onXHRProgress = function () {
+	var self = this
+
+	var xhr = self._xhr
+
+	var response = null
+	switch (self._mode) {
+		case 'text':
+			response = xhr.responseText
+			if (response.length > self._pos) {
+				var newData = response.substr(self._pos)
+				if (self._charset === 'x-user-defined') {
+					var buffer = Buffer.alloc(newData.length)
+					for (var i = 0; i < newData.length; i++)
+						buffer[i] = newData.charCodeAt(i) & 0xff
+
+					self.push(buffer)
+				} else {
+					self.push(newData, self._charset)
+				}
+				self._pos = response.length
+			}
+			break
+		case 'arraybuffer':
+			if (xhr.readyState !== rStates.DONE || !xhr.response)
+				break
+			response = xhr.response
+			self.push(Buffer.from(new Uint8Array(response)))
+			break
+		case 'moz-chunked-arraybuffer': // take whole
+			response = xhr.response
+			if (xhr.readyState !== rStates.LOADING || !response)
+				break
+			self.push(Buffer.from(new Uint8Array(response)))
+			break
+		case 'ms-stream':
+			response = xhr.response
+			if (xhr.readyState !== rStates.LOADING)
+				break
+			var reader = new global.MSStreamReader()
+			reader.onprogress = function () {
+				if (reader.result.byteLength > self._pos) {
+					self.push(Buffer.from(new Uint8Array(reader.result.slice(self._pos))))
+					self._pos = reader.result.byteLength
+				}
+			}
+			reader.onload = function () {
+				self.push(null)
+			}
+			// reader.onerror = ??? // TODO: this
+			reader.readAsArrayBuffer(response)
+			break
+	}
+
+	// The ms-stream case handles end separately in reader.onload()
+	if (self._xhr.readyState === rStates.DONE && self._mode !== 'ms-stream') {
+		self.push(null)
+	}
+}
+
+}).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {},require("buffer").Buffer)
+},{"./capability":4373,"_process":4331,"buffer":4239,"inherits":4311,"readable-stream":4390}],4376:[function(require,module,exports){
+arguments[4][4223][0].apply(exports,arguments)
+},{"dup":4223}],4377:[function(require,module,exports){
+arguments[4][4224][0].apply(exports,arguments)
+},{"./_stream_readable":4379,"./_stream_writable":4381,"_process":4331,"dup":4224,"inherits":4311}],4378:[function(require,module,exports){
+arguments[4][4225][0].apply(exports,arguments)
+},{"./_stream_transform":4380,"dup":4225,"inherits":4311}],4379:[function(require,module,exports){
+arguments[4][4226][0].apply(exports,arguments)
+},{"../errors":4376,"./_stream_duplex":4377,"./internal/streams/async_iterator":4382,"./internal/streams/buffer_list":4383,"./internal/streams/destroy":4384,"./internal/streams/from":4386,"./internal/streams/state":4388,"./internal/streams/stream":4389,"_process":4331,"buffer":4239,"dup":4226,"events":4278,"inherits":4311,"string_decoder/":4391,"util":4194}],4380:[function(require,module,exports){
+arguments[4][4227][0].apply(exports,arguments)
+},{"../errors":4376,"./_stream_duplex":4377,"dup":4227,"inherits":4311}],4381:[function(require,module,exports){
+arguments[4][4228][0].apply(exports,arguments)
+},{"../errors":4376,"./_stream_duplex":4377,"./internal/streams/destroy":4384,"./internal/streams/state":4388,"./internal/streams/stream":4389,"_process":4331,"buffer":4239,"dup":4228,"inherits":4311,"util-deprecate":4395}],4382:[function(require,module,exports){
+arguments[4][4229][0].apply(exports,arguments)
+},{"./end-of-stream":4385,"_process":4331,"dup":4229}],4383:[function(require,module,exports){
+arguments[4][4230][0].apply(exports,arguments)
+},{"buffer":4239,"dup":4230,"util":4194}],4384:[function(require,module,exports){
+arguments[4][4231][0].apply(exports,arguments)
+},{"_process":4331,"dup":4231}],4385:[function(require,module,exports){
+arguments[4][4232][0].apply(exports,arguments)
+},{"../../../errors":4376,"dup":4232}],4386:[function(require,module,exports){
+arguments[4][4233][0].apply(exports,arguments)
+},{"dup":4233}],4387:[function(require,module,exports){
+arguments[4][4234][0].apply(exports,arguments)
+},{"../../../errors":4376,"./end-of-stream":4385,"dup":4234}],4388:[function(require,module,exports){
+arguments[4][4235][0].apply(exports,arguments)
+},{"../../../errors":4376,"dup":4235}],4389:[function(require,module,exports){
+arguments[4][4236][0].apply(exports,arguments)
+},{"dup":4236,"events":4278}],4390:[function(require,module,exports){
+arguments[4][4237][0].apply(exports,arguments)
+},{"./lib/_stream_duplex.js":4377,"./lib/_stream_passthrough.js":4378,"./lib/_stream_readable.js":4379,"./lib/_stream_transform.js":4380,"./lib/_stream_writable.js":4381,"./lib/internal/streams/end-of-stream.js":4385,"./lib/internal/streams/pipeline.js":4387,"dup":4237}],4391:[function(require,module,exports){
+arguments[4][4355][0].apply(exports,arguments)
+},{"dup":4355,"safe-buffer":4361}],4392:[function(require,module,exports){
 (function (setImmediate,clearImmediate){
 var nextTick = require('process/browser.js').nextTick;
 var apply = Function.prototype.apply;
@@ -155113,7 +156671,759 @@ exports.clearImmediate = typeof clearImmediate === "function" ? clearImmediate :
   delete immediateIds[id];
 };
 }).call(this,require("timers").setImmediate,require("timers").clearImmediate)
-},{"process/browser.js":4329,"timers":4367}],4368:[function(require,module,exports){
+},{"process/browser.js":4331,"timers":4392}],4393:[function(require,module,exports){
+// Copyright Joyent, Inc. and other Node contributors.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a
+// copy of this software and associated documentation files (the
+// "Software"), to deal in the Software without restriction, including
+// without limitation the rights to use, copy, modify, merge, publish,
+// distribute, sublicense, and/or sell copies of the Software, and to permit
+// persons to whom the Software is furnished to do so, subject to the
+// following conditions:
+//
+// The above copyright notice and this permission notice shall be included
+// in all copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+// OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+// MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+// NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+// DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+// OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE
+// USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+'use strict';
+
+var punycode = require('punycode');
+var util = require('./util');
+
+exports.parse = urlParse;
+exports.resolve = urlResolve;
+exports.resolveObject = urlResolveObject;
+exports.format = urlFormat;
+
+exports.Url = Url;
+
+function Url() {
+  this.protocol = null;
+  this.slashes = null;
+  this.auth = null;
+  this.host = null;
+  this.port = null;
+  this.hostname = null;
+  this.hash = null;
+  this.search = null;
+  this.query = null;
+  this.pathname = null;
+  this.path = null;
+  this.href = null;
+}
+
+// Reference: RFC 3986, RFC 1808, RFC 2396
+
+// define these here so at least they only have to be
+// compiled once on the first module load.
+var protocolPattern = /^([a-z0-9.+-]+:)/i,
+    portPattern = /:[0-9]*$/,
+
+    // Special case for a simple path URL
+    simplePathPattern = /^(\/\/?(?!\/)[^\?\s]*)(\?[^\s]*)?$/,
+
+    // RFC 2396: characters reserved for delimiting URLs.
+    // We actually just auto-escape these.
+    delims = ['<', '>', '"', '`', ' ', '\r', '\n', '\t'],
+
+    // RFC 2396: characters not allowed for various reasons.
+    unwise = ['{', '}', '|', '\\', '^', '`'].concat(delims),
+
+    // Allowed by RFCs, but cause of XSS attacks.  Always escape these.
+    autoEscape = ['\''].concat(unwise),
+    // Characters that are never ever allowed in a hostname.
+    // Note that any invalid chars are also handled, but these
+    // are the ones that are *expected* to be seen, so we fast-path
+    // them.
+    nonHostChars = ['%', '/', '?', ';', '#'].concat(autoEscape),
+    hostEndingChars = ['/', '?', '#'],
+    hostnameMaxLen = 255,
+    hostnamePartPattern = /^[+a-z0-9A-Z_-]{0,63}$/,
+    hostnamePartStart = /^([+a-z0-9A-Z_-]{0,63})(.*)$/,
+    // protocols that can allow "unsafe" and "unwise" chars.
+    unsafeProtocol = {
+      'javascript': true,
+      'javascript:': true
+    },
+    // protocols that never have a hostname.
+    hostlessProtocol = {
+      'javascript': true,
+      'javascript:': true
+    },
+    // protocols that always contain a // bit.
+    slashedProtocol = {
+      'http': true,
+      'https': true,
+      'ftp': true,
+      'gopher': true,
+      'file': true,
+      'http:': true,
+      'https:': true,
+      'ftp:': true,
+      'gopher:': true,
+      'file:': true
+    },
+    querystring = require('querystring');
+
+function urlParse(url, parseQueryString, slashesDenoteHost) {
+  if (url && util.isObject(url) && url instanceof Url) return url;
+
+  var u = new Url;
+  u.parse(url, parseQueryString, slashesDenoteHost);
+  return u;
+}
+
+Url.prototype.parse = function(url, parseQueryString, slashesDenoteHost) {
+  if (!util.isString(url)) {
+    throw new TypeError("Parameter 'url' must be a string, not " + typeof url);
+  }
+
+  // Copy chrome, IE, opera backslash-handling behavior.
+  // Back slashes before the query string get converted to forward slashes
+  // See: https://code.google.com/p/chromium/issues/detail?id=25916
+  var queryIndex = url.indexOf('?'),
+      splitter =
+          (queryIndex !== -1 && queryIndex < url.indexOf('#')) ? '?' : '#',
+      uSplit = url.split(splitter),
+      slashRegex = /\\/g;
+  uSplit[0] = uSplit[0].replace(slashRegex, '/');
+  url = uSplit.join(splitter);
+
+  var rest = url;
+
+  // trim before proceeding.
+  // This is to support parse stuff like "  http://foo.com  \n"
+  rest = rest.trim();
+
+  if (!slashesDenoteHost && url.split('#').length === 1) {
+    // Try fast path regexp
+    var simplePath = simplePathPattern.exec(rest);
+    if (simplePath) {
+      this.path = rest;
+      this.href = rest;
+      this.pathname = simplePath[1];
+      if (simplePath[2]) {
+        this.search = simplePath[2];
+        if (parseQueryString) {
+          this.query = querystring.parse(this.search.substr(1));
+        } else {
+          this.query = this.search.substr(1);
+        }
+      } else if (parseQueryString) {
+        this.search = '';
+        this.query = {};
+      }
+      return this;
+    }
+  }
+
+  var proto = protocolPattern.exec(rest);
+  if (proto) {
+    proto = proto[0];
+    var lowerProto = proto.toLowerCase();
+    this.protocol = lowerProto;
+    rest = rest.substr(proto.length);
+  }
+
+  // figure out if it's got a host
+  // user@server is *always* interpreted as a hostname, and url
+  // resolution will treat //foo/bar as host=foo,path=bar because that's
+  // how the browser resolves relative URLs.
+  if (slashesDenoteHost || proto || rest.match(/^\/\/[^@\/]+@[^@\/]+/)) {
+    var slashes = rest.substr(0, 2) === '//';
+    if (slashes && !(proto && hostlessProtocol[proto])) {
+      rest = rest.substr(2);
+      this.slashes = true;
+    }
+  }
+
+  if (!hostlessProtocol[proto] &&
+      (slashes || (proto && !slashedProtocol[proto]))) {
+
+    // there's a hostname.
+    // the first instance of /, ?, ;, or # ends the host.
+    //
+    // If there is an @ in the hostname, then non-host chars *are* allowed
+    // to the left of the last @ sign, unless some host-ending character
+    // comes *before* the @-sign.
+    // URLs are obnoxious.
+    //
+    // ex:
+    // http://a@b@c/ => user:a@b host:c
+    // http://a@b?@c => user:a host:c path:/?@c
+
+    // v0.12 TODO(isaacs): This is not quite how Chrome does things.
+    // Review our test case against browsers more comprehensively.
+
+    // find the first instance of any hostEndingChars
+    var hostEnd = -1;
+    for (var i = 0; i < hostEndingChars.length; i++) {
+      var hec = rest.indexOf(hostEndingChars[i]);
+      if (hec !== -1 && (hostEnd === -1 || hec < hostEnd))
+        hostEnd = hec;
+    }
+
+    // at this point, either we have an explicit point where the
+    // auth portion cannot go past, or the last @ char is the decider.
+    var auth, atSign;
+    if (hostEnd === -1) {
+      // atSign can be anywhere.
+      atSign = rest.lastIndexOf('@');
+    } else {
+      // atSign must be in auth portion.
+      // http://a@b/c@d => host:b auth:a path:/c@d
+      atSign = rest.lastIndexOf('@', hostEnd);
+    }
+
+    // Now we have a portion which is definitely the auth.
+    // Pull that off.
+    if (atSign !== -1) {
+      auth = rest.slice(0, atSign);
+      rest = rest.slice(atSign + 1);
+      this.auth = decodeURIComponent(auth);
+    }
+
+    // the host is the remaining to the left of the first non-host char
+    hostEnd = -1;
+    for (var i = 0; i < nonHostChars.length; i++) {
+      var hec = rest.indexOf(nonHostChars[i]);
+      if (hec !== -1 && (hostEnd === -1 || hec < hostEnd))
+        hostEnd = hec;
+    }
+    // if we still have not hit it, then the entire thing is a host.
+    if (hostEnd === -1)
+      hostEnd = rest.length;
+
+    this.host = rest.slice(0, hostEnd);
+    rest = rest.slice(hostEnd);
+
+    // pull out port.
+    this.parseHost();
+
+    // we've indicated that there is a hostname,
+    // so even if it's empty, it has to be present.
+    this.hostname = this.hostname || '';
+
+    // if hostname begins with [ and ends with ]
+    // assume that it's an IPv6 address.
+    var ipv6Hostname = this.hostname[0] === '[' &&
+        this.hostname[this.hostname.length - 1] === ']';
+
+    // validate a little.
+    if (!ipv6Hostname) {
+      var hostparts = this.hostname.split(/\./);
+      for (var i = 0, l = hostparts.length; i < l; i++) {
+        var part = hostparts[i];
+        if (!part) continue;
+        if (!part.match(hostnamePartPattern)) {
+          var newpart = '';
+          for (var j = 0, k = part.length; j < k; j++) {
+            if (part.charCodeAt(j) > 127) {
+              // we replace non-ASCII char with a temporary placeholder
+              // we need this to make sure size of hostname is not
+              // broken by replacing non-ASCII by nothing
+              newpart += 'x';
+            } else {
+              newpart += part[j];
+            }
+          }
+          // we test again with ASCII char only
+          if (!newpart.match(hostnamePartPattern)) {
+            var validParts = hostparts.slice(0, i);
+            var notHost = hostparts.slice(i + 1);
+            var bit = part.match(hostnamePartStart);
+            if (bit) {
+              validParts.push(bit[1]);
+              notHost.unshift(bit[2]);
+            }
+            if (notHost.length) {
+              rest = '/' + notHost.join('.') + rest;
+            }
+            this.hostname = validParts.join('.');
+            break;
+          }
+        }
+      }
+    }
+
+    if (this.hostname.length > hostnameMaxLen) {
+      this.hostname = '';
+    } else {
+      // hostnames are always lower case.
+      this.hostname = this.hostname.toLowerCase();
+    }
+
+    if (!ipv6Hostname) {
+      // IDNA Support: Returns a punycoded representation of "domain".
+      // It only converts parts of the domain name that
+      // have non-ASCII characters, i.e. it doesn't matter if
+      // you call it with a domain that already is ASCII-only.
+      this.hostname = punycode.toASCII(this.hostname);
+    }
+
+    var p = this.port ? ':' + this.port : '';
+    var h = this.hostname || '';
+    this.host = h + p;
+    this.href += this.host;
+
+    // strip [ and ] from the hostname
+    // the host field still retains them, though
+    if (ipv6Hostname) {
+      this.hostname = this.hostname.substr(1, this.hostname.length - 2);
+      if (rest[0] !== '/') {
+        rest = '/' + rest;
+      }
+    }
+  }
+
+  // now rest is set to the post-host stuff.
+  // chop off any delim chars.
+  if (!unsafeProtocol[lowerProto]) {
+
+    // First, make 100% sure that any "autoEscape" chars get
+    // escaped, even if encodeURIComponent doesn't think they
+    // need to be.
+    for (var i = 0, l = autoEscape.length; i < l; i++) {
+      var ae = autoEscape[i];
+      if (rest.indexOf(ae) === -1)
+        continue;
+      var esc = encodeURIComponent(ae);
+      if (esc === ae) {
+        esc = escape(ae);
+      }
+      rest = rest.split(ae).join(esc);
+    }
+  }
+
+
+  // chop off from the tail first.
+  var hash = rest.indexOf('#');
+  if (hash !== -1) {
+    // got a fragment string.
+    this.hash = rest.substr(hash);
+    rest = rest.slice(0, hash);
+  }
+  var qm = rest.indexOf('?');
+  if (qm !== -1) {
+    this.search = rest.substr(qm);
+    this.query = rest.substr(qm + 1);
+    if (parseQueryString) {
+      this.query = querystring.parse(this.query);
+    }
+    rest = rest.slice(0, qm);
+  } else if (parseQueryString) {
+    // no query string, but parseQueryString still requested
+    this.search = '';
+    this.query = {};
+  }
+  if (rest) this.pathname = rest;
+  if (slashedProtocol[lowerProto] &&
+      this.hostname && !this.pathname) {
+    this.pathname = '/';
+  }
+
+  //to support http.request
+  if (this.pathname || this.search) {
+    var p = this.pathname || '';
+    var s = this.search || '';
+    this.path = p + s;
+  }
+
+  // finally, reconstruct the href based on what has been validated.
+  this.href = this.format();
+  return this;
+};
+
+// format a parsed object into a url string
+function urlFormat(obj) {
+  // ensure it's an object, and not a string url.
+  // If it's an obj, this is a no-op.
+  // this way, you can call url_format() on strings
+  // to clean up potentially wonky urls.
+  if (util.isString(obj)) obj = urlParse(obj);
+  if (!(obj instanceof Url)) return Url.prototype.format.call(obj);
+  return obj.format();
+}
+
+Url.prototype.format = function() {
+  var auth = this.auth || '';
+  if (auth) {
+    auth = encodeURIComponent(auth);
+    auth = auth.replace(/%3A/i, ':');
+    auth += '@';
+  }
+
+  var protocol = this.protocol || '',
+      pathname = this.pathname || '',
+      hash = this.hash || '',
+      host = false,
+      query = '';
+
+  if (this.host) {
+    host = auth + this.host;
+  } else if (this.hostname) {
+    host = auth + (this.hostname.indexOf(':') === -1 ?
+        this.hostname :
+        '[' + this.hostname + ']');
+    if (this.port) {
+      host += ':' + this.port;
+    }
+  }
+
+  if (this.query &&
+      util.isObject(this.query) &&
+      Object.keys(this.query).length) {
+    query = querystring.stringify(this.query);
+  }
+
+  var search = this.search || (query && ('?' + query)) || '';
+
+  if (protocol && protocol.substr(-1) !== ':') protocol += ':';
+
+  // only the slashedProtocols get the //.  Not mailto:, xmpp:, etc.
+  // unless they had them to begin with.
+  if (this.slashes ||
+      (!protocol || slashedProtocol[protocol]) && host !== false) {
+    host = '//' + (host || '');
+    if (pathname && pathname.charAt(0) !== '/') pathname = '/' + pathname;
+  } else if (!host) {
+    host = '';
+  }
+
+  if (hash && hash.charAt(0) !== '#') hash = '#' + hash;
+  if (search && search.charAt(0) !== '?') search = '?' + search;
+
+  pathname = pathname.replace(/[?#]/g, function(match) {
+    return encodeURIComponent(match);
+  });
+  search = search.replace('#', '%23');
+
+  return protocol + host + pathname + search + hash;
+};
+
+function urlResolve(source, relative) {
+  return urlParse(source, false, true).resolve(relative);
+}
+
+Url.prototype.resolve = function(relative) {
+  return this.resolveObject(urlParse(relative, false, true)).format();
+};
+
+function urlResolveObject(source, relative) {
+  if (!source) return relative;
+  return urlParse(source, false, true).resolveObject(relative);
+}
+
+Url.prototype.resolveObject = function(relative) {
+  if (util.isString(relative)) {
+    var rel = new Url();
+    rel.parse(relative, false, true);
+    relative = rel;
+  }
+
+  var result = new Url();
+  var tkeys = Object.keys(this);
+  for (var tk = 0; tk < tkeys.length; tk++) {
+    var tkey = tkeys[tk];
+    result[tkey] = this[tkey];
+  }
+
+  // hash is always overridden, no matter what.
+  // even href="" will remove it.
+  result.hash = relative.hash;
+
+  // if the relative url is empty, then there's nothing left to do here.
+  if (relative.href === '') {
+    result.href = result.format();
+    return result;
+  }
+
+  // hrefs like //foo/bar always cut to the protocol.
+  if (relative.slashes && !relative.protocol) {
+    // take everything except the protocol from relative
+    var rkeys = Object.keys(relative);
+    for (var rk = 0; rk < rkeys.length; rk++) {
+      var rkey = rkeys[rk];
+      if (rkey !== 'protocol')
+        result[rkey] = relative[rkey];
+    }
+
+    //urlParse appends trailing / to urls like http://www.example.com
+    if (slashedProtocol[result.protocol] &&
+        result.hostname && !result.pathname) {
+      result.path = result.pathname = '/';
+    }
+
+    result.href = result.format();
+    return result;
+  }
+
+  if (relative.protocol && relative.protocol !== result.protocol) {
+    // if it's a known url protocol, then changing
+    // the protocol does weird things
+    // first, if it's not file:, then we MUST have a host,
+    // and if there was a path
+    // to begin with, then we MUST have a path.
+    // if it is file:, then the host is dropped,
+    // because that's known to be hostless.
+    // anything else is assumed to be absolute.
+    if (!slashedProtocol[relative.protocol]) {
+      var keys = Object.keys(relative);
+      for (var v = 0; v < keys.length; v++) {
+        var k = keys[v];
+        result[k] = relative[k];
+      }
+      result.href = result.format();
+      return result;
+    }
+
+    result.protocol = relative.protocol;
+    if (!relative.host && !hostlessProtocol[relative.protocol]) {
+      var relPath = (relative.pathname || '').split('/');
+      while (relPath.length && !(relative.host = relPath.shift()));
+      if (!relative.host) relative.host = '';
+      if (!relative.hostname) relative.hostname = '';
+      if (relPath[0] !== '') relPath.unshift('');
+      if (relPath.length < 2) relPath.unshift('');
+      result.pathname = relPath.join('/');
+    } else {
+      result.pathname = relative.pathname;
+    }
+    result.search = relative.search;
+    result.query = relative.query;
+    result.host = relative.host || '';
+    result.auth = relative.auth;
+    result.hostname = relative.hostname || relative.host;
+    result.port = relative.port;
+    // to support http.request
+    if (result.pathname || result.search) {
+      var p = result.pathname || '';
+      var s = result.search || '';
+      result.path = p + s;
+    }
+    result.slashes = result.slashes || relative.slashes;
+    result.href = result.format();
+    return result;
+  }
+
+  var isSourceAbs = (result.pathname && result.pathname.charAt(0) === '/'),
+      isRelAbs = (
+          relative.host ||
+          relative.pathname && relative.pathname.charAt(0) === '/'
+      ),
+      mustEndAbs = (isRelAbs || isSourceAbs ||
+                    (result.host && relative.pathname)),
+      removeAllDots = mustEndAbs,
+      srcPath = result.pathname && result.pathname.split('/') || [],
+      relPath = relative.pathname && relative.pathname.split('/') || [],
+      psychotic = result.protocol && !slashedProtocol[result.protocol];
+
+  // if the url is a non-slashed url, then relative
+  // links like ../.. should be able
+  // to crawl up to the hostname, as well.  This is strange.
+  // result.protocol has already been set by now.
+  // Later on, put the first path part into the host field.
+  if (psychotic) {
+    result.hostname = '';
+    result.port = null;
+    if (result.host) {
+      if (srcPath[0] === '') srcPath[0] = result.host;
+      else srcPath.unshift(result.host);
+    }
+    result.host = '';
+    if (relative.protocol) {
+      relative.hostname = null;
+      relative.port = null;
+      if (relative.host) {
+        if (relPath[0] === '') relPath[0] = relative.host;
+        else relPath.unshift(relative.host);
+      }
+      relative.host = null;
+    }
+    mustEndAbs = mustEndAbs && (relPath[0] === '' || srcPath[0] === '');
+  }
+
+  if (isRelAbs) {
+    // it's absolute.
+    result.host = (relative.host || relative.host === '') ?
+                  relative.host : result.host;
+    result.hostname = (relative.hostname || relative.hostname === '') ?
+                      relative.hostname : result.hostname;
+    result.search = relative.search;
+    result.query = relative.query;
+    srcPath = relPath;
+    // fall through to the dot-handling below.
+  } else if (relPath.length) {
+    // it's relative
+    // throw away the existing file, and take the new path instead.
+    if (!srcPath) srcPath = [];
+    srcPath.pop();
+    srcPath = srcPath.concat(relPath);
+    result.search = relative.search;
+    result.query = relative.query;
+  } else if (!util.isNullOrUndefined(relative.search)) {
+    // just pull out the search.
+    // like href='?foo'.
+    // Put this after the other two cases because it simplifies the booleans
+    if (psychotic) {
+      result.hostname = result.host = srcPath.shift();
+      //occationaly the auth can get stuck only in host
+      //this especially happens in cases like
+      //url.resolveObject('mailto:local1@domain1', 'local2@domain2')
+      var authInHost = result.host && result.host.indexOf('@') > 0 ?
+                       result.host.split('@') : false;
+      if (authInHost) {
+        result.auth = authInHost.shift();
+        result.host = result.hostname = authInHost.shift();
+      }
+    }
+    result.search = relative.search;
+    result.query = relative.query;
+    //to support http.request
+    if (!util.isNull(result.pathname) || !util.isNull(result.search)) {
+      result.path = (result.pathname ? result.pathname : '') +
+                    (result.search ? result.search : '');
+    }
+    result.href = result.format();
+    return result;
+  }
+
+  if (!srcPath.length) {
+    // no path at all.  easy.
+    // we've already handled the other stuff above.
+    result.pathname = null;
+    //to support http.request
+    if (result.search) {
+      result.path = '/' + result.search;
+    } else {
+      result.path = null;
+    }
+    result.href = result.format();
+    return result;
+  }
+
+  // if a url ENDs in . or .., then it must get a trailing slash.
+  // however, if it ends in anything else non-slashy,
+  // then it must NOT get a trailing slash.
+  var last = srcPath.slice(-1)[0];
+  var hasTrailingSlash = (
+      (result.host || relative.host || srcPath.length > 1) &&
+      (last === '.' || last === '..') || last === '');
+
+  // strip single dots, resolve double dots to parent dir
+  // if the path tries to go above the root, `up` ends up > 0
+  var up = 0;
+  for (var i = srcPath.length; i >= 0; i--) {
+    last = srcPath[i];
+    if (last === '.') {
+      srcPath.splice(i, 1);
+    } else if (last === '..') {
+      srcPath.splice(i, 1);
+      up++;
+    } else if (up) {
+      srcPath.splice(i, 1);
+      up--;
+    }
+  }
+
+  // if the path is allowed to go above the root, restore leading ..s
+  if (!mustEndAbs && !removeAllDots) {
+    for (; up--; up) {
+      srcPath.unshift('..');
+    }
+  }
+
+  if (mustEndAbs && srcPath[0] !== '' &&
+      (!srcPath[0] || srcPath[0].charAt(0) !== '/')) {
+    srcPath.unshift('');
+  }
+
+  if (hasTrailingSlash && (srcPath.join('/').substr(-1) !== '/')) {
+    srcPath.push('');
+  }
+
+  var isAbsolute = srcPath[0] === '' ||
+      (srcPath[0] && srcPath[0].charAt(0) === '/');
+
+  // put the host back
+  if (psychotic) {
+    result.hostname = result.host = isAbsolute ? '' :
+                                    srcPath.length ? srcPath.shift() : '';
+    //occationaly the auth can get stuck only in host
+    //this especially happens in cases like
+    //url.resolveObject('mailto:local1@domain1', 'local2@domain2')
+    var authInHost = result.host && result.host.indexOf('@') > 0 ?
+                     result.host.split('@') : false;
+    if (authInHost) {
+      result.auth = authInHost.shift();
+      result.host = result.hostname = authInHost.shift();
+    }
+  }
+
+  mustEndAbs = mustEndAbs || (result.host && srcPath.length);
+
+  if (mustEndAbs && !isAbsolute) {
+    srcPath.unshift('');
+  }
+
+  if (!srcPath.length) {
+    result.pathname = null;
+    result.path = null;
+  } else {
+    result.pathname = srcPath.join('/');
+  }
+
+  //to support request.http
+  if (!util.isNull(result.pathname) || !util.isNull(result.search)) {
+    result.path = (result.pathname ? result.pathname : '') +
+                  (result.search ? result.search : '');
+  }
+  result.auth = relative.auth || result.auth;
+  result.slashes = result.slashes || relative.slashes;
+  result.href = result.format();
+  return result;
+};
+
+Url.prototype.parseHost = function() {
+  var host = this.host;
+  var port = portPattern.exec(host);
+  if (port) {
+    port = port[0];
+    if (port !== ':') {
+      this.port = port.substr(1);
+    }
+    host = host.substr(0, host.length - port.length);
+  }
+  if (host) this.hostname = host;
+};
+
+},{"./util":4394,"punycode":4339,"querystring":4342}],4394:[function(require,module,exports){
+'use strict';
+
+module.exports = {
+  isString: function(arg) {
+    return typeof(arg) === 'string';
+  },
+  isObject: function(arg) {
+    return typeof(arg) === 'object' && arg !== null;
+  },
+  isNull: function(arg) {
+    return arg === null;
+  },
+  isNullOrUndefined: function(arg) {
+    return arg == null;
+  }
+};
+
+},{}],4395:[function(require,module,exports){
 (function (global){
 
 /**
@@ -155184,16 +157494,16 @@ function config (name) {
 }
 
 }).call(this,typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{}],4369:[function(require,module,exports){
+},{}],4396:[function(require,module,exports){
 arguments[4][3910][0].apply(exports,arguments)
-},{"dup":3910}],4370:[function(require,module,exports){
+},{"dup":3910}],4397:[function(require,module,exports){
 module.exports = function isBuffer(arg) {
   return arg && typeof arg === 'object'
     && typeof arg.copy === 'function'
     && typeof arg.fill === 'function'
     && typeof arg.readUInt8 === 'function';
 }
-},{}],4371:[function(require,module,exports){
+},{}],4398:[function(require,module,exports){
 (function (process,global){
 // Copyright Joyent, Inc. and other Node contributors.
 //
@@ -155783,4 +158093,25 @@ function hasOwnProperty(obj, prop) {
 }
 
 }).call(this,require('_process'),typeof global !== "undefined" ? global : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {})
-},{"./support/isBuffer":4370,"_process":4329,"inherits":4369}]},{},[4]);
+},{"./support/isBuffer":4397,"_process":4331,"inherits":4396}],4399:[function(require,module,exports){
+module.exports = extend
+
+var hasOwnProperty = Object.prototype.hasOwnProperty;
+
+function extend() {
+    var target = {}
+
+    for (var i = 0; i < arguments.length; i++) {
+        var source = arguments[i]
+
+        for (var key in source) {
+            if (hasOwnProperty.call(source, key)) {
+                target[key] = source[key]
+            }
+        }
+    }
+
+    return target
+}
+
+},{}]},{},[4]);
