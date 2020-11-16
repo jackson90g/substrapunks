@@ -43,7 +43,7 @@ module.exports.attributes = attributes;
 
 
 },{}],2:[function(require,module,exports){
-module.exports={"wsEndpoint":"wss://unique.usetech.com","wsEndpointKusama":"wss://kusama-rpc.polkadot.io","collectionId":4,"collectionDataSize":20,"punksToImport":10000,"contractAddress":"5HcHQXGHxMCgdf7w7oRZ3Gws2BtSsGqzzs316V7ZtCs5nWb2","marketContractAddress":"5DaNnmMmrZKYkFubFwvpJB4dceMdiNLvTM3z6gusrCkfnvZf","vaultAddress":"5Gs3Vmbsr2xaBLCKwTqvUfT511u14QB9jqks2WEsQyWvNvLC","offchainSchema":"https://ipfs-gateway.usetech.com/ipns/QmaMtDqE9nhMX9RQLTpaCboqg7bqkb6Gi67iCKMe8NDpCE/images/punks/image{id}.png"}
+module.exports={"wsEndpoint":"wss://unique.usetech.com","wsEndpointKusama":"wss://kusama-rpc.polkadot.io","collectionId":4,"collectionDataSize":20,"punksToImport":10000,"contractAddress":"5HcHQXGHxMCgdf7w7oRZ3Gws2BtSsGqzzs316V7ZtCs5nWb2","marketContractAddress":"5H3Cu2eJS5ipiQRoFaMTvgdeAGdEbEZrdA58WCWXdLSD8mGn","vaultAddress":"5Gs3Vmbsr2xaBLCKwTqvUfT511u14QB9jqks2WEsQyWvNvLC","offchainSchema":"https://ipfs-gateway.usetech.com/ipns/QmaMtDqE9nhMX9RQLTpaCboqg7bqkb6Gi67iCKMe8NDpCE/images/punks/image{id}.png"}
 },{}],3:[function(require,module,exports){
 module.exports={
   "registry": {
@@ -2331,15 +2331,7 @@ class nft {
       await this.getApi();
       const result = await this.contractInstance.call('rpc', 'get_balance', value, maxgas, 2).send(addr);
       if (result.output) {
-        // adjustments
         let balance = result.output;
-        if (addr == "5HBh79strNrkf8ANbc7q7U73jgt4ayDX5hry7wnKSECtCEwi") {
-          balance -= 3928067999998000;
-        }
-        else if (addr == "5Fj7qQR7f9uMNXTgj6bBJDKbaHbEnVb7c3tb881kchbDd82V") {
-          balance += 3928067999998000;
-        }
-
         return this.ksmToFixed(balance.toString());
       }
 
